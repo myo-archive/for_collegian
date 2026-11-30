@@ -274,6 +274,10 @@ export default function App() {
   const [zoom, setZoom] = useState(100)
   const [pageCount, setPageCount] = useState(1)
   const [exporting, setExporting] = useState(false)
+  const [tableSizeOpen, setTableSizeOpen] = useState(false)
+  const [tableRows, setTableRows] = useState('4')
+  const [tableCols, setTableCols] = useState('4')
+  const [tableHeader, setTableHeader] = useState(true)
   const fileInput = useRef(null)
   const saveTimer = useRef(null)
 
@@ -572,7 +576,16 @@ export default function App() {
     window.print()
   }
 
-  const insertTable = () => editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
+  const insertTable = () => {
+    const rows = Math.min(30, Math.max(1, Number.parseInt(tableRows, 10) || 1))
+    const cols = Math.min(15, Math.max(1, Number.parseInt(tableCols, 10) || 1))
+    editor?.chain().focus().insertTable({ rows, cols, withHeaderRow: tableHeader }).run()
+    setTableRows(String(rows))
+    setTableCols(String(cols))
+    setTableSizeOpen(false)
+  }
+
+  const tableAction = (command) => editor?.chain().focus()[command]().run()
 
   const commitFontSize = (rawPt) => {
     const nextPx = ptToPx(rawPt)
@@ -612,7 +625,7 @@ export default function App() {
       { label: 'PDF로 저장', action: printPdf }
     ],
     insert: [
-      { label: '표 삽입 (3×3)', action: insertTable },
+      { label: '표 삽입 및 크기 지정', action: () => setTableSizeOpen(true) },
       { label: '그림 삽입', action: () => fileInput.current?.click() }
     ],
     format: [
@@ -797,7 +810,24 @@ export default function App() {
         </div>
         <div className="ribbon-group">
           <div className="tool-row">
-            <ToolButton title="표 삽입 (3×3)" onClick={insertTable}><Table2 size={18}/></ToolButton>
+            <div className="table-insert-wrap">
+              <ToolButton title="표 삽입 — 행과 열 지정" active={tableSizeOpen} onClick={() => setTableSizeOpen(v => !v)}><Table2 size={18}/></ToolButton>
+              {tableSizeOpen && <div className="table-size-popover" role="group" aria-label="표 크기 설정">
+                <strong>표 크기 지정</strong>
+                <label>행 <input type="number" min="1" max="30" value={tableRows} onChange={e => setTableRows(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') insertTable() }}/></label>
+                <label>열 <input type="number" min="1" max="15" value={tableCols} onChange={e => setTableCols(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') insertTable() }}/></label>
+                <label className="table-header-option"><input type="checkbox" checked={tableHeader} onChange={e => setTableHeader(e.target.checked)}/> 첫 행을 제목 행으로</label>
+                <button type="button" className="table-insert-confirm" onClick={insertTable}>표 삽입</button>
+              </div>}
+            </div>
+            {editor.isActive('table') && <div className="table-context-tools" aria-label="표 편집 도구">
+              <ToolButton title="아래에 행 추가" onClick={() => tableAction('addRowAfter')}><Plus size={15}/>행</ToolButton>
+              <ToolButton title="오른쪽에 열 추가" onClick={() => tableAction('addColumnAfter')}><Plus size={15}/>열</ToolButton>
+              <ToolButton title="행 삭제" onClick={() => tableAction('deleteRow')}><Minus size={15}/>행</ToolButton>
+              <ToolButton title="열 삭제" onClick={() => tableAction('deleteColumn')}><Minus size={15}/>열</ToolButton>
+              <ToolButton title="셀 병합" disabled={!editor.can().mergeCells()} onClick={() => tableAction('mergeCells')}>병합</ToolButton>
+              <ToolButton title="셀 분할" disabled={!editor.can().splitCell()} onClick={() => tableAction('splitCell')}>분할</ToolButton>
+            </div>}
             <ToolButton title="그림 삽입 (여러 장 선택 가능)" onClick={() => fileInput.current?.click()}><ImagePlus size={18}/></ToolButton>
             {editor.isActive('image') && <>
               <ToolButton title="사진 왼쪽 배치" active={editor.getAttributes('image').align === 'left'} onClick={() => editor.chain().focus().updateAttributes('image', { align: 'left' }).run()}><AlignLeft size={16}/></ToolButton>
