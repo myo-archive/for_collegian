@@ -408,7 +408,7 @@ export default function App() {
       } catch { setSaveState('저장 실패') }
     }, 400)
     return () => clearTimeout(timer)
-  }, [docTitle, editor, pageMargins, lineSpacing, paragraphSpacing])
+  }, [docTitle, editor, selectedTemplate, pageMargins, lineSpacing, paragraphSpacing])
 
   const handleTitleChange = (event) => {
     const next = event.target.value
