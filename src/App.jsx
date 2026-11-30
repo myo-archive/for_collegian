@@ -116,9 +116,84 @@ const ResizableImage = Image.extend({
 
 const STORAGE_KEY = 'hangul-web-editor-document-v1'
 const TEMPLATES = {
-  default: { label: '기본 문서', title: '새 문서', content: `<h1>새 문서</h1><p>여기에 문서를 작성하세요.</p>` },
-  report: { label: '업무 보고서', title: '업무 보고서', content: `<h1 style="text-align:center">업무 보고서</h1><table><tbody><tr><th>작성일</th><td>YYYY.MM.DD</td><th>작성자</th><td>이름</td></tr><tr><th>제목</th><td colspan="3">보고서 제목</td></tr></tbody></table><h2>1. 추진 배경</h2><p>내용을 입력하세요.</p><h2>2. 주요 내용</h2><p>내용을 입력하세요.</p><h2>3. 향후 계획</h2><p>내용을 입력하세요.</p>` },
-  minutes: { label: '회의록', title: '회의록', content: `<h1 style="text-align:center">회의록</h1><table><tbody><tr><th>회의명</th><td colspan="3">회의 제목</td></tr><tr><th>일시</th><td>YYYY.MM.DD</td><th>장소</th><td>장소</td></tr><tr><th>참석자</th><td colspan="3">참석자</td></tr></tbody></table><h2>1. 논의 안건</h2><p>내용을 입력하세요.</p><h2>2. 결정 사항</h2><p>내용을 입력하세요.</p>` }
+  default: {
+    label: '기본 문서',
+    title: '새 문서',
+    content: `<h1>새 문서</h1><p>여기에 문서를 작성하세요.</p>`
+  },
+  resume: {
+    label: '이력서',
+    title: '이력서',
+    content: `<h1 style="text-align:center">이 력 서</h1>
+      <table><tbody>
+        <tr><th rowspan="3">사 진</th><th>성 명</th><td colspan="2"><p><br></p></td><th>영 문</th><td><p><br></p></td></tr>
+        <tr><th>생년월일</th><td colspan="2"><p><br></p></td><th>한 문</th><td><p><br></p></td></tr>
+        <tr><th>주소</th><td colspan="5"><p><br></p></td></tr>
+        <tr><th>연락처</th><th>휴 대 폰</th><td colspan="5"><p><br></p></td></tr>
+        <tr><td colspan="7"><p><br></p></td></tr>
+        <tr><th colspan="7">학 력</th></tr>
+        <tr><th>학 교 명</th><th colspan="3">비 고</th><th>년</th><th>월</th><th>일</th></tr>
+        <tr><td>초등학교</td><td colspan="3">졸업</td><td><p><br></p></td><td><p><br></p></td><td><p><br></p></td></tr>
+        <tr><td>중학교</td><td colspan="3">졸업</td><td><p><br></p></td><td><p><br></p></td><td><p><br></p></td></tr>
+        <tr><td>고등학교</td><td colspan="3">졸업</td><td><p><br></p></td><td><p><br></p></td><td><p><br></p></td></tr>
+        <tr><td>대학교</td><td colspan="3">학년 / 재학·졸업</td><td><p><br></p></td><td><p><br></p></td><td><p><br></p></td></tr>
+        <tr><td colspan="7"><p><br></p></td></tr>
+        <tr><th colspan="7">근무 가능 시간 및 희망 근무 시간</th></tr>
+        <tr><th>날 짜</th><td colspan="6"><p><br></p></td></tr>
+        <tr><th>요 일</th><td colspan="6"><p><br></p></td></tr>
+        <tr><th>시 간</th><td colspan="6"><p><br></p></td></tr>
+        <tr><td colspan="7"><p><br></p></td></tr>
+        <tr><th colspan="7">지원 동기 &amp; 자기소개</th></tr>
+        <tr><td colspan="7"><p><br></p><p><br></p><p><br></p><p><br></p><p><br></p></td></tr>
+        <tr><td colspan="7"><p>위의 기재한 사항이 사실임을 확인합니다.</p><p><br></p><p style="text-align:center">20　 년　 월　 일</p><p><br></p><p style="text-align:right">성 명 :　　　　　　　　　(인)</p></td></tr>
+      </tbody></table>`
+  },
+  minutes: {
+    label: '회의록',
+    title: '회의록',
+    content: `<h1 style="text-align:center">회 의 록</h1>
+      <p style="text-align:right">부서명:　　　　　　　　　<br>작성자:</p>
+      <h2>□ 기본사항</h2>
+      <table><tbody>
+        <tr><th>회의일자</th><td><p><br></p></td><th>회의장소</th><td><p><br></p></td></tr>
+        <tr><th>주관자</th><td><p><br></p></td><th>주관부서</th><td><p><br></p></td></tr>
+        <tr><th rowspan="2">참석자</th><td><p><br></p></td><td><p><br></p></td><td><p><br></p></td></tr>
+        <tr><td><p><br></p></td><td><p><br></p></td><td><p><br></p></td></tr>
+        <tr><th>회의명</th><td colspan="3"><p><br></p></td></tr>
+      </tbody></table>
+      <h2>□ 회의안건</h2>
+      <table><tbody>
+        <tr><th>안건</th><th>의 결 내 용</th><th>비고</th></tr>
+        <tr><td><p><br></p><p><br></p><p><br></p></td><td><p><br></p><p><br></p><p><br></p></td><td><p><br></p><p><br></p><p><br></p></td></tr>
+        <tr><td><p><br></p><p><br></p><p><br></p></td><td><p><br></p><p><br></p><p><br></p></td><td><p><br></p><p><br></p><p><br></p></td></tr>
+        <tr><td><p><br></p><p><br></p><p><br></p></td><td><p><br></p><p><br></p><p><br></p></td><td><p><br></p><p><br></p><p><br></p></td></tr>
+        <tr><td><p><br></p><p><br></p><p><br></p></td><td><p><br></p><p><br></p><p><br></p></td><td><p><br></p><p><br></p><p><br></p></td></tr>
+      </tbody></table>
+      <h2>□ 비고</h2>
+      <table><tbody><tr><td><p><br></p><p><br></p><p><br></p><p><br></p></td></tr></tbody></table>`
+  },
+  report: {
+    label: '업무 보고서',
+    title: '업무보고서',
+    content: `<table><tbody>
+        <tr><td colspan="2"><h1 style="text-align:center">업무보고서</h1></td><th>담 당</th><td><p><br></p></td><td><p><br></p></td><td><p><br></p></td></tr>
+        <tr><td colspan="2"><p><br></p></td><td><p><br></p></td><td><p><br></p></td><td><p><br></p></td><td><p><br></p></td></tr>
+      </tbody></table>
+      <table><tbody>
+        <tr><th>보고일자</th><td colspan="2">20　 년　 월　 일</td><th>부 서</th><td colspan="2"><p><br></p></td></tr>
+        <tr><th>직 급</th><td colspan="2"><p><br></p></td><th>보고자</th><td colspan="2">　　　　　　　　　(인)</td></tr>
+        <tr><th colspan="3">보고안건</th><th colspan="3">진행기간</th></tr>
+        <tr><td colspan="3"><p><br></p></td><td colspan="3">20　 년　 월　 일　~　20　 년　 월　 일</td></tr>
+        <tr><th colspan="6">보고목적</th></tr>
+        <tr><td colspan="6"><p><br></p><p><br></p><p><br></p><p><br></p><p><br></p></td></tr>
+        <tr><th colspan="6">진행상황</th></tr>
+        <tr><td colspan="6"><p><br></p><p><br></p><p><br></p><p><br></p><p><br></p><p><br></p></td></tr>
+        <tr><th colspan="6">업무결과</th></tr>
+        <tr><td colspan="6"><p><br></p><p><br></p><p><br></p><p><br></p><p><br></p><p><br></p></td></tr>
+        <tr><th colspan="6">첨부자료</th></tr>
+        <tr><td colspan="6"><p><br></p><p><br></p><p><br></p></td></tr>
+      </tbody></table>`
+  }
 }
 const initialContent = `<h1>새 문서</h1><p>여기에 문서를 작성하세요.</p><p>상단 도구 모음에서 글자 서식, 문단 정렬, 표와 그림을 편집할 수 있습니다.</p>`
 
