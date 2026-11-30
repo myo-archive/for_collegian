@@ -13,9 +13,9 @@ import TableRow from '@tiptap/extension-table-row'
 import TableCell from '@tiptap/extension-table-cell'
 import TableHeader from '@tiptap/extension-table-header'
 import {
-  AlignCenter, AlignLeft, AlignRight, Bold, FileDown, FileText, Highlighter,
+  AlignCenter, AlignLeft, AlignRight, Bold, Highlighter,
   ImagePlus, Italic, List, ListOrdered, Redo2, Save, Strikethrough,
-  Table2, Underline as UnderlineIcon, Undo2, Printer, ChevronDown, Minus, Plus, Download
+  Table2, Underline as UnderlineIcon, Undo2, ChevronDown, Minus, Plus
 } from 'lucide-react'
 
 const STORAGE_KEY = 'hangul-web-editor-document-v1'
@@ -272,7 +272,7 @@ export default function App() {
 
   const exportJson = () => {
     if (!editor) return
-    const blob = new Blob([JSON.stringify({ version: '3.3.0', title: docTitleRef.current, pageMargin, content: editor.getJSON(), exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' })
+    const blob = new Blob([JSON.stringify({ version: '3.4.0', title: docTitleRef.current, pageMargin, content: editor.getJSON(), exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' })
     downloadBlob(blob, `${safeName(docTitle)}.json`)
   }
 
@@ -503,6 +503,7 @@ export default function App() {
             )}
           </div>
         ))}
+        <input ref={jsonInput} type="file" accept=".json,application/json" hidden onChange={importJson} />
       </nav>
 
       <section className="ribbon">
@@ -583,35 +584,6 @@ export default function App() {
       </section>
 
       <main className="workspace">
-        <aside className="side-panel">
-          <div className="side-heading">서식 양식</div>
-          {Object.entries(TEMPLATES).map(([key, template]) => <button key={key} type="button" className={`side-action ${selectedTemplate === key ? 'is-selected' : ''}`} onClick={() => applyTemplate(key)}>{template.label}</button>)}
-          <div className="side-divider"/>
-          <div className="side-heading"><FileText size={16}/> 문서 정보</div>
-          <div className="info-card"><span>용지</span><strong>A4 · 세로</strong></div>
-          <div className="info-card"><span>저장 방식</span><strong>브라우저 자동 저장</strong></div>
-          <div className="side-divider"/>
-          <div className="side-heading">문서 저장 및 내보내기</div>
-          <button type="button" className="side-action" onClick={printPdf}><Printer size={16}/> PDF로 저장</button>
-          <button type="button" className="side-action" onClick={exportDocx} disabled={exporting}><FileDown size={16}/> {exporting ? '파일 생성 중…' : 'Word 문서로 저장 (.docx)'}</button>
-          <button type="button" className="side-action" onClick={exportHwpx} disabled={exporting}><Download size={16}/> 한글 문서로 저장 (.hwpx)</button>
-          <button type="button" className="side-action" onClick={exportHtml}><FileDown size={16}/> HTML로 내보내기</button>
-          <button type="button" className="side-action" onClick={exportJson}><FileDown size={16}/> 편집 원본 백업 (JSON)</button>
-          <button type="button" className="side-action" onClick={() => jsonInput.current?.click()}>JSON 백업 불러오기</button>
-          <input ref={jsonInput} type="file" accept=".json,application/json" hidden onChange={importJson}/>
-          <p className="side-note">DOCX 변환은 HTML 기반으로 일부 서식 차이가 생길 수 있습니다. HWPX는 텍스트 중심 실험 기능이며 한컴오피스 호환을 보장하지 않습니다.</p>
-          <div className="side-divider"/>
-          <div className="side-heading">표 편집</div>
-          <div className="table-actions">
-            <button type="button" onClick={() => editor.chain().focus().addRowAfter().run()}>행 추가</button>
-            <button type="button" onClick={() => editor.chain().focus().addColumnAfter().run()}>열 추가</button>
-            <button type="button" onClick={() => editor.chain().focus().deleteRow().run()}>행 삭제</button>
-            <button type="button" onClick={() => editor.chain().focus().deleteColumn().run()}>열 삭제</button>
-            <button type="button" onClick={() => editor.chain().focus().mergeCells().run()}>셀 병합</button>
-            <button type="button" onClick={() => editor.chain().focus().splitCell().run()}>셀 분할</button>
-          </div>
-        </aside>
-
         <section className="page-stage">
           <div className="stage-topline"><span>문서 편집 영역 · {pageCount}페이지</span><span>A4 · 210 × 297 mm</span></div>
           <div className="page-zoom" style={{ transform: `scale(${zoom/100})` }}>
@@ -625,7 +597,7 @@ export default function App() {
         </section>
       </main>
       <footer className="statusbar">
-        <span>한글 웹 문서 편집기 v3.3</span>
+        <span>한글 웹 문서 편집기 v3.4</span>
         <span>{editor.storage.characterCount?.characters?.() ?? editor.getText().length}자 · A4 · 한국어</span>
       </footer>
     </div>
