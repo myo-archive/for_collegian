@@ -72,6 +72,7 @@ export default function App() {
   const [fontFamily, setFontFamily] = useState('Noto Serif KR')
   const [pageMargins, setPageMargins] = useState(() => saved?.pageMargins || legacyMargins(saved?.pageMargin || '20mm'))
   const [lineSpacing, setLineSpacing] = useState(() => Number(saved?.lineSpacing) || 180)
+  const [lineSpacingInput, setLineSpacingInput] = useState(() => String(Number(saved?.lineSpacing) || 180))
   const [paragraphSpacing, setParagraphSpacing] = useState(() => Number(saved?.paragraphSpacing) || 10)
   const [zoom, setZoom] = useState(100)
   const [pageCount, setPageCount] = useState(1)
@@ -82,6 +83,10 @@ export default function App() {
   useEffect(() => {
     setFontSizeInput(pxToPt(fontSize))
   }, [fontSize])
+
+  useEffect(() => {
+    setLineSpacingInput(String(lineSpacing))
+  }, [lineSpacing])
 
   useEffect(() => {
     if (!openMenu) return
@@ -261,11 +266,11 @@ export default function App() {
     if (!editor) return
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
-        title: docTitleRef.current, content: editor.getJSON(), updatedAt: new Date().toISOString()
+        title: docTitleRef.current, pageMargins, lineSpacing, paragraphSpacing, content: editor.getJSON(), updatedAt: new Date().toISOString()
       }))
       setSaveState('모든 변경 사항 저장됨')
     } catch { setSaveState('저장 실패') }
-  }, [editor, docTitle])
+  }, [editor, docTitle, pageMargins, lineSpacing, paragraphSpacing])
 
   const addImage = (event) => {
     const file = event.target.files?.[0]
@@ -478,7 +483,6 @@ export default function App() {
           ['edit', '편집'],
           ['view', '보기'],
           ['insert', '입력'],
-          ['format', '서식'],
           ['page', '쪽'],
           ['templates', '서식 양식'],
           ['docInfo', '문서 정보'],
@@ -584,7 +588,7 @@ export default function App() {
               </label>
             ))}
             <label className="page-number-setting">줄 간격
-              <span><input type="number" min="100" max="300" step="5" value={lineSpacing} aria-label="줄 간격 (%)" onChange={e => setLineSpacing(Math.min(300, Math.max(100, Number(e.target.value) || 100)))}/><i>%</i></span>
+              <span><input type="text" inputMode="numeric" value={lineSpacingInput} aria-label="줄 간격 (%)" onChange={e => setLineSpacingInput(e.target.value)} onBlur={() => { const parsed = Number(lineSpacingInput); setLineSpacing(Number.isFinite(parsed) && lineSpacingInput.trim() !== '' ? Math.min(300, Math.max(100, parsed)) : lineSpacing) }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}/><i>%</i></span>
             </label>
             <label className="page-number-setting">문단 뒤
               <span><input type="number" min="0" max="100" step="1" value={paragraphSpacing} aria-label="문단 뒤 간격 (pt)" onChange={e => setParagraphSpacing(Math.min(100, Math.max(0, Number(e.target.value) || 0)))}/><i>pt</i></span>
