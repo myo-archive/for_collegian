@@ -50,7 +50,7 @@ function loadSaved() {
 }
 
 function ToolButton({ title, active, onClick, children, disabled = false }) {
-  return <button className={`tool-btn ${active ? 'active' : ''}`} title={title} aria-label={title} onClick={onClick} disabled={disabled}>{children}</button>
+  return <button type="button" className={`tool-btn ${active ? 'active' : ''}`} title={title} aria-label={title} onClick={onClick} disabled={disabled}>{children}</button>
 }
 
 export default function App() {
@@ -58,6 +58,8 @@ export default function App() {
   const [docTitle, setDocTitle] = useState(saved?.title || '새 문서')
   const docTitleRef = useRef(saved?.title || '새 문서')
   const jsonInput = useRef(null)
+  const menuBarRef = useRef(null)
+  const [openMenu, setOpenMenu] = useState(null)
   const [selectedTemplate, setSelectedTemplate] = useState('default')
   const [saveState, setSaveState] = useState(saved ? '저장된 문서 복원됨' : '새 문서')
   const [fontSize, setFontSize] = useState('16px')
@@ -73,6 +75,24 @@ export default function App() {
   useEffect(() => {
     setFontSizeInput(pxToPt(fontSize))
   }, [fontSize])
+
+  useEffect(() => {
+    if (!openMenu) return
+    const handleOutside = (e) => {
+      if (menuBarRef.current && !menuBarRef.current.contains(e.target)) {
+        setOpenMenu(null)
+      }
+    }
+    const handleEsc = (e) => {
+      if (e.key === 'Escape') setOpenMenu(null)
+    }
+    document.addEventListener('mousedown', handleOutside)
+    document.addEventListener('keydown', handleEsc)
+    return () => {
+      document.removeEventListener('mousedown', handleOutside)
+      document.removeEventListener('keydown', handleEsc)
+    }
+  }, [openMenu])
 
   const editor = useEditor({
     extensions: [
@@ -193,6 +213,17 @@ export default function App() {
     editor.commands.setContent(template.content)
     try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ title: template.title, content: editor.getJSON(), updatedAt: new Date().toISOString() })) } catch {}
     setSaveState('양식 적용 및 저장 완료')
+  }
+
+  const createBlankDocument = () => {
+    if (!editor) return
+    if (!window.confirm('새 빈 문서를 만들까요? 현재 내용은 자동 저장 덮어쓰기 전에 JSON 백업으로 남겨두는 것이 좋습니다.')) return
+    setSelectedTemplate('default')
+    docTitleRef.current = '새 문서'
+    setDocTitle('새 문서')
+    editor.commands.setContent('<p></p>')
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ title: '새 문서', content: editor.getJSON(), updatedAt: new Date().toISOString() })) } catch {}
+    setSaveState('새 문서 생성됨')
   }
 
   const importJson = (event) => {
@@ -343,6 +374,53 @@ export default function App() {
     }
   }
 
+  const runMenuAction = (fn) => {
+    setOpenMenu(null)
+    fn()
+  }
+
+  const MENU_ITEMS = {
+    file: [
+      { label: '새 빈 문서', action: createBlankDocument },
+      { label: 'JSON 백업 불러오기', action: () => jsonInput.current?.click() },
+      { label: 'JSON 백업 저장', action: exportJson },
+      { label: 'Word 문서로 저장 (.docx)', action: exportDocx },
+      { label: 'PDF로 저장 (인쇄)', action: printPdf }
+    ],
+    edit: [
+      { label: '실행 취소', action: () => editor?.chain().focus().undo().run() },
+      { label: '다시 실행', action: () => editor?.chain().focus().redo().run() }
+    ],
+    view: [
+      { label: '확대/축소 80%', action: () => setZoom(80) },
+      { label: '확대/축소 100%', action: () => setZoom(100) },
+      { label: '확대/축소 120%', action: () => setZoom(120) }
+    ],
+    insert: [
+      { label: '표 삽입 (3×3)', action: insertTable },
+      { label: '그림 삽입', action: () => fileInput.current?.click() }
+    ],
+    format: [
+      { label: '굵게', action: () => editor?.chain().focus().toggleBold().run() },
+      { label: '기울임', action: () => editor?.chain().focus().toggleItalic().run() },
+      { label: '밑줄', action: () => editor?.chain().focus().toggleUnderline().run() }
+    ],
+    page: [
+      { label: '여백 좁게 (15mm)', action: () => setPageMargin('15mm') },
+      { label: '여백 보통 (20mm)', action: () => setPageMargin('20mm') },
+      { label: '여백 넓게 (25mm)', action: () => setPageMargin('25mm') }
+    ],
+    help: [
+      {
+        label: '저장 및 백업 안내',
+        action: () =>
+          alert(
+            '로그인 없이 브라우저(localStorage)에 자동 저장됩니다. 다른 기기로 옮기거나 안전하게 보관하려면 JSON 백업을 함께 저장해 두세요.'
+          )
+      }
+    ]
+  }
+
   if (!editor) return null
 
   return (
@@ -352,18 +430,45 @@ export default function App() {
         <div className="title-input-wrap"><input aria-label="문서 제목" value={docTitle} onChange={handleTitleChange} /></div>
         <div className="title-actions">
           <span className="save-status"><span className="save-dot" />{saveState}</span>
-          <button className="primary-btn" onClick={saveNow}><Save size={15}/> 저장</button>
+          <button type="button" className="primary-btn" onClick={saveNow}><Save size={15}/> 저장</button>
         </div>
       </header>
 
-      <nav className="menubar">
-        <button>파일 <ChevronDown size={12}/></button>
-        <button>편집 <ChevronDown size={12}/></button>
-        <button>보기 <ChevronDown size={12}/></button>
-        <button>입력 <ChevronDown size={12}/></button>
-        <button>서식 <ChevronDown size={12}/></button>
-        <button>쪽 <ChevronDown size={12}/></button>
-        <button>도움말</button>
+      <nav className="menubar" ref={menuBarRef} aria-label="상단 메뉴">
+        {[
+          ['file', '파일'],
+          ['edit', '편집'],
+          ['view', '보기'],
+          ['insert', '입력'],
+          ['format', '서식'],
+          ['page', '쪽'],
+          ['help', '도움말']
+        ].map(([key, label]) => (
+          <div key={key} className="menu-item-wrap">
+            <button
+              type="button"
+              className={openMenu === key ? 'is-open' : ''}
+              aria-expanded={openMenu === key}
+              onClick={() => setOpenMenu(prev => (prev === key ? null : key))}
+            >
+              {label} {key !== 'help' && <ChevronDown size={12} />}
+            </button>
+            {openMenu === key && (
+              <div className="menu-dropdown" role="menu">
+                {MENU_ITEMS[key].map((item) => (
+                  <button
+                    key={item.label}
+                    type="button"
+                    role="menuitem"
+                    onClick={() => runMenuAction(item.action)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        ))}
       </nav>
 
       <section className="ribbon">
@@ -435,9 +540,9 @@ export default function App() {
             <label className="compact-setting">여백
               <select value={pageMargin} onChange={e => setPageMargin(e.target.value)}><option value="15mm">좁게</option><option value="20mm">보통</option><option value="25mm">넓게</option></select>
             </label>
-            <button className="tool-btn" title="축소" onClick={() => setZoom(v => Math.max(60, v-10))}><Minus size={15}/></button>
+            <button type="button" className="tool-btn" title="축소" onClick={() => setZoom(v => Math.max(60, v-10))}><Minus size={15}/></button>
             <span className="zoom-value">{zoom}%</span>
-            <button className="tool-btn" title="확대" onClick={() => setZoom(v => Math.min(130, v+10))}><Plus size={15}/></button>
+            <button type="button" className="tool-btn" title="확대" onClick={() => setZoom(v => Math.min(130, v+10))}><Plus size={15}/></button>
           </div>
           <small>쪽 설정 및 보기</small>
         </div>
@@ -446,30 +551,30 @@ export default function App() {
       <main className="workspace">
         <aside className="side-panel">
           <div className="side-heading">서식 양식</div>
-          {Object.entries(TEMPLATES).map(([key, template]) => <button key={key} className={`side-action ${selectedTemplate === key ? 'is-selected' : ''}`} onClick={() => applyTemplate(key)}>{template.label}</button>)}
+          {Object.entries(TEMPLATES).map(([key, template]) => <button key={key} type="button" className={`side-action ${selectedTemplate === key ? 'is-selected' : ''}`} onClick={() => applyTemplate(key)}>{template.label}</button>)}
           <div className="side-divider"/>
           <div className="side-heading"><FileText size={16}/> 문서 정보</div>
           <div className="info-card"><span>용지</span><strong>A4 · 세로</strong></div>
           <div className="info-card"><span>저장 방식</span><strong>브라우저 자동 저장</strong></div>
           <div className="side-divider"/>
           <div className="side-heading">문서 저장 및 내보내기</div>
-          <button className="side-action" onClick={printPdf}><Printer size={16}/> PDF로 저장</button>
-          <button className="side-action" onClick={exportDocx} disabled={exporting}><FileDown size={16}/> {exporting ? '파일 생성 중…' : 'Word 문서로 저장 (.docx)'}</button>
-          <button className="side-action" onClick={exportHwpx} disabled={exporting}><Download size={16}/> 한글 문서로 저장 (.hwpx)</button>
-          <button className="side-action" onClick={exportHtml}><FileDown size={16}/> HTML로 내보내기</button>
-          <button className="side-action" onClick={exportJson}><FileDown size={16}/> 편집 원본 백업 (JSON)</button>
-          <button className="side-action" onClick={() => jsonInput.current?.click()}>JSON 백업 불러오기</button>
+          <button type="button" className="side-action" onClick={printPdf}><Printer size={16}/> PDF로 저장</button>
+          <button type="button" className="side-action" onClick={exportDocx} disabled={exporting}><FileDown size={16}/> {exporting ? '파일 생성 중…' : 'Word 문서로 저장 (.docx)'}</button>
+          <button type="button" className="side-action" onClick={exportHwpx} disabled={exporting}><Download size={16}/> 한글 문서로 저장 (.hwpx)</button>
+          <button type="button" className="side-action" onClick={exportHtml}><FileDown size={16}/> HTML로 내보내기</button>
+          <button type="button" className="side-action" onClick={exportJson}><FileDown size={16}/> 편집 원본 백업 (JSON)</button>
+          <button type="button" className="side-action" onClick={() => jsonInput.current?.click()}>JSON 백업 불러오기</button>
           <input ref={jsonInput} type="file" accept=".json,application/json" hidden onChange={importJson}/>
           <p className="side-note">DOCX 변환은 HTML 기반으로 일부 서식 차이가 생길 수 있습니다. HWPX는 텍스트 중심 실험 기능이며 한컴오피스 호환을 보장하지 않습니다.</p>
           <div className="side-divider"/>
           <div className="side-heading">표 편집</div>
           <div className="table-actions">
-            <button onClick={() => editor.chain().focus().addRowAfter().run()}>행 추가</button>
-            <button onClick={() => editor.chain().focus().addColumnAfter().run()}>열 추가</button>
-            <button onClick={() => editor.chain().focus().deleteRow().run()}>행 삭제</button>
-            <button onClick={() => editor.chain().focus().deleteColumn().run()}>열 삭제</button>
-            <button onClick={() => editor.chain().focus().mergeCells().run()}>셀 병합</button>
-            <button onClick={() => editor.chain().focus().splitCell().run()}>셀 분할</button>
+            <button type="button" onClick={() => editor.chain().focus().addRowAfter().run()}>행 추가</button>
+            <button type="button" onClick={() => editor.chain().focus().addColumnAfter().run()}>열 추가</button>
+            <button type="button" onClick={() => editor.chain().focus().deleteRow().run()}>행 삭제</button>
+            <button type="button" onClick={() => editor.chain().focus().deleteColumn().run()}>열 삭제</button>
+            <button type="button" onClick={() => editor.chain().focus().mergeCells().run()}>셀 병합</button>
+            <button type="button" onClick={() => editor.chain().focus().splitCell().run()}>셀 분할</button>
           </div>
         </aside>
 
