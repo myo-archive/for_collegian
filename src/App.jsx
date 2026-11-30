@@ -128,8 +128,8 @@ const TEMPLATES = {
       <table><tbody>
         <tr><th rowspan="3">사 진</th><th>성 명</th><td colspan="2"><p><br></p></td><th>영 문</th><td><p><br></p></td></tr>
         <tr><th>생년월일</th><td colspan="2"><p><br></p></td><th>한 문</th><td><p><br></p></td></tr>
-        <tr><th>주소</th><td colspan="5"><p><br></p></td></tr>
-        <tr><th>연락처</th><th>휴 대 폰</th><td colspan="5"><p><br></p></td></tr>
+        <tr><th>주소</th><td colspan="4"><p><br></p></td></tr>
+        <tr><th>연락처</th><th>휴 대 폰</th><td colspan="4"><p><br></p></td></tr>
         <tr><td colspan="6"><p><br></p></td></tr>
         <tr><th colspan="6">학 력</th></tr>
         <tr><th>학 교 명</th><th colspan="2">비 고</th><th>년</th><th>월</th><th>일</th></tr>
