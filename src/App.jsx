@@ -65,6 +65,7 @@ const ResizableImage = Image.extend({
       const applyNodeSize = currentNode => {
         img.alt = currentNode.attrs.alt || ''
         dom.style.textAlign = currentNode.attrs.align || 'center'
+        dom.dataset.align = currentNode.attrs.align || 'center'
         dom.classList.toggle('is-selected', editor.state.selection.node?.type === currentNode.type && editor.state.selection.from === getPos())
         if (img.getAttribute('src') !== (currentNode.attrs.src || '')) img.src = currentNode.attrs.src || ''
         img.style.width = currentNode.attrs.width ? `${currentNode.attrs.width}px` : 'auto'
