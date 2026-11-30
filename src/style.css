@@ -22,6 +22,28 @@
 .image-resize-node img{display:block;max-width:100%;height:auto;margin:10px auto}
 .image-resize-handle{position:absolute;right:0;bottom:0;width:14px;height:14px;border:2px solid #fff;border-radius:3px;background:#245b91;box-shadow:0 0 0 1px rgba(20,45,75,.35);cursor:nwse-resize;touch-action:none}
 .image-resize-handle.is-resizing{background:#123e6b;transform:scale(1.12)}
+
+/* Form templates are deliberately compact and constrained to one A4 page. */
+.paper.template-page{height:1123px;overflow:hidden}
+.paper.template-page .document-editor{height:890px!important;min-height:0!important;width:100%!important;column-count:1!important;column-width:auto!important;column-gap:0!important;column-fill:auto!important;overflow:hidden!important;font-size:11px!important;line-height:1.18!important}
+.paper.template-page .document-editor h1{font-size:21px!important;line-height:1.25!important;margin:0 0 7px!important}
+.paper.template-page .document-editor h2{font-size:12px!important;line-height:1.2!important;margin:7px 0 4px!important}
+.paper.template-page .document-editor p{font-size:11px!important;line-height:1.18!important;margin:0!important}
+.paper.template-page .document-editor table{width:100%!important;table-layout:fixed!important;margin:5px 0!important;border-collapse:collapse!important}
+.paper.template-page .document-editor td,.paper.template-page .document-editor th{padding:3px 4px!important;font-size:10px!important;line-height:1.15!important;border:1px solid #b8b8b8!important;overflow-wrap:anywhere}
+.paper.template-page .document-editor th{background:#f1f1f1!important;font-weight:700!important}
+.paper.template-page .document-editor td p,.paper.template-page .document-editor th p{margin:0!important;min-height:11px}
+.paper.template-resume .document-editor table{margin:4px 0!important}
+.paper.template-resume .document-editor td,.paper.template-resume .document-editor th{padding:2px 3px!important}
+.paper.template-resume .document-editor tr{height:auto}
+.paper.template-minutes .document-editor table{margin:4px 0!important}
+.paper.template-minutes .document-editor td p + p{margin-top:1px!important}
+.paper.template-report .document-editor table{margin:4px 0!important}
+.paper.template-report .document-editor td,.paper.template-report .document-editor th{padding:3px 4px!important}
+@media print{
+  .paper.template-page{height:297mm!important;overflow:hidden!important;break-after:page}
+  .paper.template-page .document-editor{height:auto!important;max-height:255mm!important;overflow:hidden!important;column-count:1!important}
+}
 @media print{.image-resize-node{max-width:100%}.image-resize-handle{display:none!important}}
 
 .page-menu-dropdown{min-width:245px;padding:12px}
