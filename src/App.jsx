@@ -588,7 +588,7 @@ export default function App() {
               </label>
             ))}
             <label className="page-number-setting">줄 간격
-              <span><input type="text" inputMode="numeric" value={lineSpacingInput} aria-label="줄 간격 (%)" onChange={e => setLineSpacingInput(e.target.value)} onBlur={() => { const parsed = Number(lineSpacingInput); setLineSpacing(Number.isFinite(parsed) && lineSpacingInput.trim() !== '' ? Math.min(300, Math.max(100, parsed)) : lineSpacing) }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}/><i>%</i></span>
+              <span><input type="text" inputMode="numeric" value={lineSpacingInput} aria-label="줄 간격 (%)" onChange={e => setLineSpacingInput(e.target.value)} onBlur={() => { const parsed = Number(lineSpacingInput); setLineSpacing(Number.isFinite(parsed) && lineSpacingInput.trim() !== '' ? Math.min(300, Math.max(50, parsed)) : lineSpacing) }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}/><i>%</i></span>
             </label>
             <label className="page-number-setting">문단 뒤
               <span><input type="number" min="0" max="100" step="1" value={paragraphSpacing} aria-label="문단 뒤 간격 (pt)" onChange={e => setParagraphSpacing(Math.min(100, Math.max(0, Number(e.target.value) || 0)))}/><i>pt</i></span>
