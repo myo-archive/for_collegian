@@ -37,6 +37,11 @@ const ResizableImage = Image.extend({
           return value ? Number.parseInt(value, 10) || null : null
         },
         renderHTML: attributes => attributes.height ? { height: attributes.height } : {}
+      },
+      align: {
+        default: 'center',
+        parseHTML: element => element.getAttribute('data-align') || 'center',
+        renderHTML: attributes => ({ 'data-align': attributes.align || 'center' })
       }
     }
   },
@@ -44,6 +49,7 @@ const ResizableImage = Image.extend({
     return ({ node, editor, getPos }) => {
       const dom = document.createElement('span')
       dom.className = 'image-resize-node'
+      dom.style.textAlign = node.attrs.align || 'center'
       dom.contentEditable = 'false'
       const img = document.createElement('img')
       img.draggable = false
@@ -58,11 +64,27 @@ const ResizableImage = Image.extend({
       dom.appendChild(handle)
       const applyNodeSize = currentNode => {
         img.alt = currentNode.attrs.alt || ''
+        dom.style.textAlign = currentNode.attrs.align || 'center'
+        dom.classList.toggle('is-selected', editor.state.selection.node?.type === currentNode.type && editor.state.selection.from === getPos())
         if (img.getAttribute('src') !== (currentNode.attrs.src || '')) img.src = currentNode.attrs.src || ''
         img.style.width = currentNode.attrs.width ? `${currentNode.attrs.width}px` : 'auto'
         img.style.height = currentNode.attrs.height ? `${currentNode.attrs.height}px` : 'auto'
       }
       applyNodeSize(node)
+      const onClick = event => {
+        if (event.target === handle) return
+        const position = typeof getPos === 'function' ? getPos() : null
+        if (typeof position === 'number') {
+          editor.view.dispatch(editor.state.tr.setNodeSelection(position))
+          editor.view.focus()
+        }
+      }
+      dom.addEventListener('click', onClick)
+      const onSelectionUpdate = () => {
+        const position = typeof getPos === 'function' ? getPos() : null
+        dom.classList.toggle('is-selected', typeof position === 'number' && editor.state.selection.node?.type === node.type && editor.state.selection.from === position)
+      }
+      editor.on('selectionUpdate', onSelectionUpdate)
       let drag = null
       const onPointerDown = event => {
         event.preventDefault()
@@ -108,6 +130,8 @@ const ResizableImage = Image.extend({
           handle.removeEventListener('pointermove', onPointerMove)
           handle.removeEventListener('pointerup', onPointerUp)
           handle.removeEventListener('pointercancel', onPointerUp)
+          dom.removeEventListener('click', onClick)
+          editor.off('selectionUpdate', onSelectionUpdate)
         }
       }
     }
@@ -444,17 +468,23 @@ export default function App() {
     } catch { setSaveState('저장 실패') }
   }, [editor, docTitle, pageMargins, lineSpacing, paragraphSpacing])
 
-  const addImage = (event) => {
-    const file = event.target.files?.[0]
-    if (!file || !editor) return
-    if (!file.type.startsWith('image/')) {
-      alert('이미지 파일을 선택해 주세요.')
-      return
+  const addImage = async (event) => {
+    const files = Array.from(event.target.files || []).filter(file => file.type.startsWith('image/'))
+    if (!files.length || !editor) return
+    const readAsDataUrl = file => new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve({ type: 'image', attrs: { src: reader.result, alt: file.name } })
+      reader.onerror = reject
+      reader.readAsDataURL(file)
+    })
+    try {
+      const imageNodes = await Promise.all(files.map(readAsDataUrl))
+      editor.chain().focus().insertContent(imageNodes).run()
+    } catch {
+      alert('이미지를 불러오지 못했습니다. 파일 형식을 확인해 주세요.')
+    } finally {
+      event.target.value = ''
     }
-    const reader = new FileReader()
-    reader.onload = () => editor.chain().focus().setImage({ src: reader.result, alt: file.name }).run()
-    reader.readAsDataURL(file)
-    event.target.value = ''
   }
 
   const exportJson = () => {
@@ -759,8 +789,13 @@ export default function App() {
         <div className="ribbon-group">
           <div className="tool-row">
             <ToolButton title="표 삽입 (3×3)" onClick={insertTable}><Table2 size={18}/></ToolButton>
-            <ToolButton title="그림 삽입" onClick={() => fileInput.current?.click()}><ImagePlus size={18}/></ToolButton>
-            <input ref={fileInput} type="file" accept="image/*" hidden onChange={addImage}/>
+            <ToolButton title="그림 삽입 (여러 장 선택 가능)" onClick={() => fileInput.current?.click()}><ImagePlus size={18}/></ToolButton>
+            {editor.isActive('image') && <>
+              <ToolButton title="사진 왼쪽 배치" active={editor.getAttributes('image').align === 'left'} onClick={() => editor.chain().focus().updateAttributes('image', { align: 'left' }).run()}><AlignLeft size={16}/></ToolButton>
+              <ToolButton title="사진 가운데 배치" active={!editor.getAttributes('image').align || editor.getAttributes('image').align === 'center'} onClick={() => editor.chain().focus().updateAttributes('image', { align: 'center' }).run()}><AlignCenter size={16}/></ToolButton>
+              <ToolButton title="사진 오른쪽 배치" active={editor.getAttributes('image').align === 'right'} onClick={() => editor.chain().focus().updateAttributes('image', { align: 'right' }).run()}><AlignRight size={16}/></ToolButton>
+            </>}
+            <input ref={fileInput} type="file" accept="image/*" multiple hidden onChange={addImage}/>
           </div>
         </div>
         <div className="ribbon-group">
