@@ -18,7 +18,7 @@
 .save-icon-btn:hover,.save-icon-btn[aria-expanded="true"]{background:#eef4fa;border-color:#b9cadd}
 .save-menu-dropdown{right:0;left:auto;top:calc(100% + 7px);min-width:235px}
 .save-menu-heading{font-size:12px;font-weight:700;color:#344154;padding:8px 11px 10px;border-bottom:1px solid #e2e7ed;margin-bottom:3px}
-.image-resize-node{display:inline-block;position:relative;max-width:100%;vertical-align:middle;line-height:0}
+.image-resize-node{display:block;position:relative;max-width:100%;vertical-align:middle;line-height:0;cursor:pointer}.image-resize-node[data-align="left"]{margin-left:0;margin-right:auto}.image-resize-node[data-align="center"]{margin-left:auto;margin-right:auto}.image-resize-node[data-align="right"]{margin-left:auto;margin-right:0}.image-resize-node img{margin:10px 0}.image-resize-node.is-selected img{outline:2px solid #4b83b5;outline-offset:2px}
 .image-resize-node img{display:block;max-width:100%;height:auto;margin:10px auto}
 .image-resize-handle{position:absolute;right:0;bottom:0;width:14px;height:14px;border:2px solid #fff;border-radius:3px;background:#245b91;box-shadow:0 0 0 1px rgba(20,45,75,.35);cursor:nwse-resize;touch-action:none}
 .image-resize-handle.is-resizing{background:#123e6b;transform:scale(1.12)}
