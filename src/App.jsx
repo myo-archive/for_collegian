@@ -18,6 +18,102 @@ import {
   Table2, Underline as UnderlineIcon, Undo2, ChevronDown, Minus, Plus
 } from 'lucide-react'
 
+const ResizableImage = Image.extend({
+  addAttributes() {
+    return {
+      ...this.parent?.(),
+      width: {
+        default: null,
+        parseHTML: element => {
+          const value = element.getAttribute('width') || element.style.width
+          return value ? Number.parseInt(value, 10) || null : null
+        },
+        renderHTML: attributes => attributes.width ? { width: attributes.width } : {}
+      },
+      height: {
+        default: null,
+        parseHTML: element => {
+          const value = element.getAttribute('height') || element.style.height
+          return value ? Number.parseInt(value, 10) || null : null
+        },
+        renderHTML: attributes => attributes.height ? { height: attributes.height } : {}
+      }
+    }
+  },
+  addNodeView() {
+    return ({ node, editor, getPos }) => {
+      const dom = document.createElement('span')
+      dom.className = 'image-resize-node'
+      dom.contentEditable = 'false'
+      const img = document.createElement('img')
+      img.draggable = false
+      img.alt = node.attrs.alt || ''
+      img.src = node.attrs.src || ''
+      dom.appendChild(img)
+      const handle = document.createElement('span')
+      handle.className = 'image-resize-handle'
+      handle.setAttribute('role', 'button')
+      handle.setAttribute('aria-label', '사진 크기 조절')
+      handle.title = '드래그하여 사진 크기 조절'
+      dom.appendChild(handle)
+      const applyNodeSize = currentNode => {
+        img.alt = currentNode.attrs.alt || ''
+        if (img.getAttribute('src') !== (currentNode.attrs.src || '')) img.src = currentNode.attrs.src || ''
+        img.style.width = currentNode.attrs.width ? `${currentNode.attrs.width}px` : 'auto'
+        img.style.height = currentNode.attrs.height ? `${currentNode.attrs.height}px` : 'auto'
+      }
+      applyNodeSize(node)
+      let drag = null
+      const onPointerDown = event => {
+        event.preventDefault()
+        event.stopPropagation()
+        const rect = img.getBoundingClientRect()
+        if (!rect.width || !rect.height) return
+        drag = { x: event.clientX, width: rect.width, ratio: rect.height / rect.width }
+        handle.setPointerCapture?.(event.pointerId)
+        handle.classList.add('is-resizing')
+      }
+      const onPointerMove = event => {
+        if (!drag) return
+        const width = Math.max(40, Math.min(1800, drag.width + event.clientX - drag.x))
+        img.style.width = `${Math.round(width)}px`
+        img.style.height = `${Math.round(width * drag.ratio)}px`
+      }
+      const onPointerUp = event => {
+        if (!drag) return
+        const width = Math.max(40, Math.min(1800, Math.round(drag.width + event.clientX - drag.x)))
+        const height = Math.max(30, Math.round(width * drag.ratio))
+        drag = null
+        handle.classList.remove('is-resizing')
+        const position = typeof getPos === 'function' ? getPos() : null
+        if (typeof position === 'number') {
+          editor.view.dispatch(editor.state.tr.setNodeMarkup(position, undefined, { ...node.attrs, width, height }))
+        }
+      }
+      handle.addEventListener('pointerdown', onPointerDown)
+      handle.addEventListener('pointermove', onPointerMove)
+      handle.addEventListener('pointerup', onPointerUp)
+      handle.addEventListener('pointercancel', onPointerUp)
+      return {
+        dom,
+        update(updatedNode) {
+          if (updatedNode.type !== node.type) return false
+          node = updatedNode
+          applyNodeSize(node)
+          return true
+        },
+        stopEvent: event => event.target === handle,
+        destroy() {
+          handle.removeEventListener('pointerdown', onPointerDown)
+          handle.removeEventListener('pointermove', onPointerMove)
+          handle.removeEventListener('pointerup', onPointerUp)
+          handle.removeEventListener('pointercancel', onPointerUp)
+        }
+      }
+    }
+  }
+})
+
 const STORAGE_KEY = 'hangul-web-editor-document-v1'
 const TEMPLATES = {
   default: { label: '기본 문서', title: '새 문서', content: `<h1>새 문서</h1><p>여기에 문서를 작성하세요.</p>` },
@@ -64,6 +160,7 @@ export default function App() {
   const docTitleRef = useRef(saved?.title || '새 문서')
   const jsonInput = useRef(null)
   const menuBarRef = useRef(null)
+  const saveMenuRef = useRef(null)
   const [openMenu, setOpenMenu] = useState(null)
   const [selectedTemplate, setSelectedTemplate] = useState('default')
   const [saveState, setSaveState] = useState(saved ? '저장된 문서 복원됨' : '새 문서')
@@ -91,7 +188,7 @@ export default function App() {
   useEffect(() => {
     if (!openMenu) return
     const handleOutside = (e) => {
-      if (menuBarRef.current && !menuBarRef.current.contains(e.target)) {
+      if (!menuBarRef.current?.contains(e.target) && !saveMenuRef.current?.contains(e.target)) {
         setOpenMenu(null)
       }
     }
@@ -115,7 +212,7 @@ export default function App() {
       Color,
       FontFamily,
       TextAlign.configure({ types: ['heading', 'paragraph'] }),
-      Image.configure({ inline: false, allowBase64: true }),
+      ResizableImage.configure({ inline: false, allowBase64: true }),
       Table.configure({ resizable: true }),
       TableRow, TableHeader, TableCell
     ],
@@ -400,12 +497,6 @@ export default function App() {
       { label: 'JSON 백업 불러오기', action: () => jsonInput.current?.click() },
       { label: 'PDF로 저장', action: printPdf }
     ],
-    edit: [
-      { label: '실행 취소', action: () => editor?.chain().focus().undo().run() },
-      { label: '다시 실행', action: () => editor?.chain().focus().redo().run() }
-    ],
-    view: [
-    ],
     insert: [
       { label: '표 삽입 (3×3)', action: insertTable },
       { label: '그림 삽입', action: () => fileInput.current?.click() }
@@ -432,6 +523,7 @@ export default function App() {
       }
     ],
     exportMenu: [
+      { label: '지금 저장', action: saveNow },
       { label: 'PDF로 저장', action: printPdf },
       { label: 'Word 문서로 저장 (.docx)', action: exportDocx },
       { label: '한글 문서로 저장 (.hwpx)', action: exportHwpx },
@@ -467,19 +559,27 @@ export default function App() {
         <div className="title-input-wrap"><input aria-label="문서 제목" value={docTitle} onChange={handleTitleChange} /></div>
         <div className="title-actions">
           <span className="save-status"><span className="save-dot" />{saveState}</span>
-          <button type="button" className="primary-btn" onClick={saveNow}><Save size={15}/> 저장</button>
+          <div className="save-menu-wrap" ref={saveMenuRef}>
+            <button type="button" className="save-icon-btn" aria-label="저장 및 내보내기" title="저장 및 내보내기" aria-expanded={openMenu === 'save'} onClick={() => setOpenMenu(prev => prev === 'save' ? null : 'save')}><Save size={18}/></button>
+            {openMenu === 'save' && (
+              <div className="menu-dropdown save-menu-dropdown" role="menu">
+                <div className="save-menu-heading">저장 및 내보내기</div>
+                {MENU_ITEMS.exportMenu.map(item => (
+                  <button key={item.label} type="button" role="menuitem" className="menu-dropdown-item" onClick={() => runMenuAction(item.action)}>{item.label}</button>
+                ))}
+              </div>
+            )}
+          </div>
         </div>
       </header>
 
       <nav className="menubar" ref={menuBarRef} aria-label="상단 메뉴">
         {[
           ['file', '파일'],
-          ['edit', '편집'],
           ['insert', '입력'],
           ['page', '쪽'],
           ['templates', '서식 양식'],
           ['docInfo', '문서 정보'],
-          ['exportMenu', '문서 저장 및 내보내기'],
           ['tableMenu', '표 편집'],
           ['help', '도움말']
         ].map(([key, label]) => (
