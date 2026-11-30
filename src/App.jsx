@@ -272,7 +272,7 @@ export default function App() {
 
   const exportJson = () => {
     if (!editor) return
-    const blob = new Blob([JSON.stringify({ version: '3.2.0', title: docTitleRef.current, pageMargin, content: editor.getJSON(), exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' })
+    const blob = new Blob([JSON.stringify({ version: '3.3.0', title: docTitleRef.current, pageMargin, content: editor.getJSON(), exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' })
     downloadBlob(blob, `${safeName(docTitle)}.json`)
   }
 
@@ -383,9 +383,7 @@ export default function App() {
     file: [
       { label: '새 빈 문서', action: createBlankDocument },
       { label: 'JSON 백업 불러오기', action: () => jsonInput.current?.click() },
-      { label: 'JSON 백업 저장', action: exportJson },
-      { label: 'Word 문서로 저장 (.docx)', action: exportDocx },
-      { label: 'PDF로 저장 (인쇄)', action: printPdf }
+      { label: 'PDF로 저장', action: printPdf }
     ],
     edit: [
       { label: '실행 취소', action: () => editor?.chain().focus().undo().run() },
@@ -409,6 +407,36 @@ export default function App() {
       { label: '여백 좁게 (15mm)', action: () => setPageMargin('15mm') },
       { label: '여백 보통 (20mm)', action: () => setPageMargin('20mm') },
       { label: '여백 넓게 (25mm)', action: () => setPageMargin('25mm') }
+    ],
+    templates: [
+      { label: '기본 문서', action: () => applyTemplate('default') },
+      { label: '업무 보고서', action: () => applyTemplate('report') },
+      { label: '회의록', action: () => applyTemplate('minutes') }
+    ],
+    docInfo: [
+      {
+        label: `문서 정보 보기 (${pageCount}쪽 · ${editor ? editor.getText().length : 0}자)`,
+        action: () =>
+          alert(
+            `용지: A4 · 세로\n페이지 수: ${pageCount}쪽\n글자 수: ${editor ? editor.getText().length : 0}자\n여백: ${pageMargin}\n저장 방식: 브라우저 자동 저장`
+          )
+      }
+    ],
+    exportMenu: [
+      { label: 'PDF로 저장', action: printPdf },
+      { label: 'Word 문서로 저장 (.docx)', action: exportDocx },
+      { label: '한글 문서로 저장 (.hwpx)', action: exportHwpx },
+      { label: 'HTML로 내보내기', action: exportHtml },
+      { label: '편집 원본 백업 (JSON)', action: exportJson },
+      { label: 'JSON 백업 불러오기', action: () => jsonInput.current?.click() }
+    ],
+    tableMenu: [
+      { label: '행 추가', action: () => editor?.chain().focus().addRowAfter().run() },
+      { label: '열 추가', action: () => editor?.chain().focus().addColumnAfter().run() },
+      { label: '행 삭제', action: () => editor?.chain().focus().deleteRow().run() },
+      { label: '열 삭제', action: () => editor?.chain().focus().deleteColumn().run() },
+      { label: '셀 병합', action: () => editor?.chain().focus().mergeCells().run() },
+      { label: '셀 분할', action: () => editor?.chain().focus().splitCell().run() }
     ],
     help: [
       {
@@ -442,16 +470,21 @@ export default function App() {
           ['insert', '입력'],
           ['format', '서식'],
           ['page', '쪽'],
+          ['templates', '서식 양식'],
+          ['docInfo', '문서 정보'],
+          ['exportMenu', '문서 저장 및 내보내기'],
+          ['tableMenu', '표 편집'],
           ['help', '도움말']
         ].map(([key, label]) => (
           <div key={key} className="menu-item-wrap">
             <button
               type="button"
-              className={openMenu === key ? 'is-open' : ''}
+              className={`menu-trigger ${openMenu === key ? 'is-open' : ''}`}
               aria-expanded={openMenu === key}
               onClick={() => setOpenMenu(prev => (prev === key ? null : key))}
             >
-              {label} {key !== 'help' && <ChevronDown size={12} />}
+              <span>{label}</span>
+              {key !== 'help' && <ChevronDown size={12} />}
             </button>
             {openMenu === key && (
               <div className="menu-dropdown" role="menu">
@@ -460,6 +493,7 @@ export default function App() {
                     key={item.label}
                     type="button"
                     role="menuitem"
+                    className="menu-dropdown-item"
                     onClick={() => runMenuAction(item.action)}
                   >
                     {item.label}
@@ -591,7 +625,7 @@ export default function App() {
         </section>
       </main>
       <footer className="statusbar">
-        <span>한글 웹 문서 편집기 v3.2</span>
+        <span>한글 웹 문서 편집기 v3.3</span>
         <span>{editor.storage.characterCount?.characters?.() ?? editor.getText().length}자 · A4 · 한국어</span>
       </footer>
     </div>
