@@ -130,22 +130,22 @@ const TEMPLATES = {
         <tr><th>생년월일</th><td colspan="2"><p><br></p></td><th>한 문</th><td><p><br></p></td></tr>
         <tr><th>주소</th><td colspan="5"><p><br></p></td></tr>
         <tr><th>연락처</th><th>휴 대 폰</th><td colspan="5"><p><br></p></td></tr>
-        <tr><td colspan="7"><p><br></p></td></tr>
-        <tr><th colspan="7">학 력</th></tr>
-        <tr><th>학 교 명</th><th colspan="3">비 고</th><th>년</th><th>월</th><th>일</th></tr>
-        <tr><td>초등학교</td><td colspan="3">졸업</td><td><p><br></p></td><td><p><br></p></td><td><p><br></p></td></tr>
-        <tr><td>중학교</td><td colspan="3">졸업</td><td><p><br></p></td><td><p><br></p></td><td><p><br></p></td></tr>
-        <tr><td>고등학교</td><td colspan="3">졸업</td><td><p><br></p></td><td><p><br></p></td><td><p><br></p></td></tr>
-        <tr><td>대학교</td><td colspan="3">학년 / 재학·졸업</td><td><p><br></p></td><td><p><br></p></td><td><p><br></p></td></tr>
-        <tr><td colspan="7"><p><br></p></td></tr>
-        <tr><th colspan="7">근무 가능 시간 및 희망 근무 시간</th></tr>
+        <tr><td colspan="6"><p><br></p></td></tr>
+        <tr><th colspan="6">학 력</th></tr>
+        <tr><th>학 교 명</th><th colspan="2">비 고</th><th>년</th><th>월</th><th>일</th></tr>
+        <tr><td>초등학교</td><td colspan="2">졸업</td><td><p><br></p></td><td><p><br></p></td><td><p><br></p></td></tr>
+        <tr><td>중학교</td><td colspan="2">졸업</td><td><p><br></p></td><td><p><br></p></td><td><p><br></p></td></tr>
+        <tr><td>고등학교</td><td colspan="2">졸업</td><td><p><br></p></td><td><p><br></p></td><td><p><br></p></td></tr>
+        <tr><td>대학교</td><td colspan="2">학년 / 재학·졸업</td><td><p><br></p></td><td><p><br></p></td><td><p><br></p></td></tr>
+        <tr><td colspan="6"><p><br></p></td></tr>
+        <tr><th colspan="6">근무 가능 시간 및 희망 근무 시간</th></tr>
         <tr><th>날 짜</th><td colspan="6"><p><br></p></td></tr>
         <tr><th>요 일</th><td colspan="6"><p><br></p></td></tr>
         <tr><th>시 간</th><td colspan="6"><p><br></p></td></tr>
-        <tr><td colspan="7"><p><br></p></td></tr>
-        <tr><th colspan="7">지원 동기 &amp; 자기소개</th></tr>
-        <tr><td colspan="7"><p><br></p><p><br></p><p><br></p><p><br></p><p><br></p></td></tr>
-        <tr><td colspan="7"><p>위의 기재한 사항이 사실임을 확인합니다.</p><p><br></p><p style="text-align:center">20　 년　 월　 일</p><p><br></p><p style="text-align:right">성 명 :　　　　　　　　　(인)</p></td></tr>
+        <tr><td colspan="6"><p><br></p></td></tr>
+        <tr><th colspan="6">지원 동기 &amp; 자기소개</th></tr>
+        <tr><td colspan="6"><p><br></p><p><br></p><p><br></p><p><br></p><p><br></p></td></tr>
+        <tr><td colspan="6"><p>위의 기재한 사항이 사실임을 확인합니다.</p><p><br></p><p style="text-align:center">20　 년　 월　 일</p><p><br></p><p style="text-align:right">성 명 :　　　　　　　　　(인)</p></td></tr>
       </tbody></table>`
   },
   minutes: {
@@ -585,8 +585,9 @@ export default function App() {
     ],
     templates: [
       { label: '기본 문서', action: () => applyTemplate('default') },
-      { label: '업무 보고서', action: () => applyTemplate('report') },
-      { label: '회의록', action: () => applyTemplate('minutes') }
+      { label: '이력서', action: () => applyTemplate('resume') },
+      { label: '회의록', action: () => applyTemplate('minutes') },
+      { label: '업무 보고서', action: () => applyTemplate('report') }
     ],
     docInfo: [
       {
