@@ -1,0 +1,448 @@
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { EditorContent, useEditor } from '@tiptap/react'
+import StarterKit from '@tiptap/starter-kit'
+import Underline from '@tiptap/extension-underline'
+import Highlight from '@tiptap/extension-highlight'
+import TextAlign from '@tiptap/extension-text-align'
+import { TextStyle } from '@tiptap/extension-text-style'
+import Color from '@tiptap/extension-color'
+import FontFamily from '@tiptap/extension-font-family'
+import Image from '@tiptap/extension-image'
+import { Table } from '@tiptap/extension-table'
+import TableRow from '@tiptap/extension-table-row'
+import TableCell from '@tiptap/extension-table-cell'
+import TableHeader from '@tiptap/extension-table-header'
+import {
+  AlignCenter, AlignLeft, AlignRight, Bold, FileDown, FileText, Highlighter,
+  ImagePlus, Italic, List, ListOrdered, Redo2, Save, Strikethrough,
+  Table2, Underline as UnderlineIcon, Undo2, Printer, ChevronDown, Minus, Plus, Download, Layers
+} from 'lucide-react'
+
+const STORAGE_KEY = 'hangul-web-editor-document-v1'
+const TEMPLATES = {
+  default: { label: '기본 문서', title: '새 문서', content: `<h1>새 문서</h1><p>여기에 문서를 작성하세요.</p>` },
+  report: { label: '업무 보고서', title: '업무 보고서', content: `<h1 style=\"text-align:center\">업무 보고서</h1><table><tbody><tr><th>작성일</th><td>YYYY.MM.DD</td><th>작성자</th><td>이름</td></tr><tr><th>제목</th><td colspan=\"3\">보고서 제목</td></tr></tbody></table><h2>1. 추진 배경</h2><p>내용을 입력하세요.</p><h2>2. 주요 내용</h2><p>내용을 입력하세요.</p><h2>3. 향후 계획</h2><p>내용을 입력하세요.</p>` },
+  minutes: { label: '회의록', title: '회의록', content: `<h1 style=\"text-align:center\">회의록</h1><table><tbody><tr><th>회의명</th><td colspan=\"3\">회의 제목</td></tr><tr><th>일시</th><td>YYYY.MM.DD</td><th>장소</th><td>장소</td></tr><tr><th>참석자</th><td colspan=\"3\">참석자</td></tr></tbody></table><h2>1. 논의 안건</h2><p>내용을 입력하세요.</p><h2>2. 결정 사항</h2><p>내용을 입력하세요.</p>` }
+}
+const initialContent = `<h1>새 문서</h1><p>여기에 문서를 작성하세요.</p><p>상단 도구 모음에서 글자 서식, 문단 정렬, 표와 그림을 편집할 수 있습니다.</p>`
+
+function loadSaved() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY)
+    return raw ? JSON.parse(raw) : null
+  } catch { return null }
+}
+
+function ToolButton({ title, active, onClick, children, disabled = false }) {
+  return <button className={`tool-btn ${active ? 'active' : ''}`} title={title} aria-label={title} onClick={onClick} disabled={disabled}>{children}</button>
+}
+
+export default function App() {
+  const saved = useMemo(loadSaved, [])
+  const [docTitle, setDocTitle] = useState(saved?.title || '새 문서')
+  const docTitleRef = useRef(saved?.title || '새 문서')
+  const jsonInput = useRef(null)
+  const [selectedTemplate, setSelectedTemplate] = useState('default')
+  const [saveState, setSaveState] = useState(saved ? '저장된 문서 복원됨' : '새 문서')
+  const [fontSize, setFontSize] = useState('16px')
+  const [fontFamily, setFontFamily] = useState('Noto Serif KR')
+  const [pageMargin, setPageMargin] = useState('20mm')
+  const [zoom, setZoom] = useState(100)
+  const [pageCount, setPageCount] = useState(1)
+  const [exporting, setExporting] = useState(false)
+  const fileInput = useRef(null)
+  const saveTimer = useRef(null)
+
+  const editor = useEditor({
+    extensions: [
+      StarterKit,
+      Underline,
+      Highlight.configure({ multicolor: true }),
+      TextStyle,
+      Color,
+      FontFamily,
+      TextAlign.configure({ types: ['heading', 'paragraph'] }),
+      Image.configure({ inline: false, allowBase64: true }),
+      Table.configure({ resizable: true }),
+      TableRow, TableHeader, TableCell
+    ],
+    content: saved?.content || initialContent,
+    editorProps: {
+      attributes: {
+        class: 'document-editor',
+        spellcheck: 'false',
+        'aria-label': '문서 편집 영역'
+      }
+    },
+    onSelectionUpdate: ({ editor }) => {
+      const attrs = editor.getAttributes('textStyle')
+      setFontFamily(attrs.fontFamily || 'Noto Serif KR')
+      setFontSize(attrs.fontSize || '16px')
+    },
+    onUpdate: ({ editor }) => {
+      setSaveState('변경 사항 저장 중…')
+      window.clearTimeout(saveTimer.current)
+      saveTimer.current = window.setTimeout(() => {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            title: docTitleRef.current,
+            content: editor.getJSON(),
+            updatedAt: new Date().toISOString()
+          }))
+          setSaveState('모든 변경 사항 저장됨')
+        } catch {
+          setSaveState('저장 공간 부족 — 파일로 백업해 주세요')
+        }
+      }, 500)
+    }
+  })
+
+  useEffect(() => { docTitleRef.current = docTitle }, [docTitle])
+
+  // Measure the unpaginated content, then flow it into fixed-height A4 columns.
+  // This keeps one ProseMirror document (and one undo history) while showing page boundaries.
+  useEffect(() => {
+    if (!editor) return
+    let frame = 0
+    const measurePages = () => {
+      cancelAnimationFrame(frame)
+      frame = requestAnimationFrame(() => {
+        const live = document.querySelector('.document-editor')
+        if (!live) return
+        const clone = live.cloneNode(true)
+        clone.classList.add('pagination-measure')
+        const marginPx = Number.parseFloat(pageMargin) * 96 / 25.4
+        clone.style.width = `${794 - marginPx * 2}px`
+        clone.style.height = 'auto'
+        clone.style.minHeight = '0'
+        clone.style.maxHeight = 'none'
+        clone.style.columnCount = '1'
+        clone.style.columnWidth = 'auto'
+        clone.style.columnGap = '0'
+        clone.style.padding = '0'
+        clone.style.position = 'absolute'
+        clone.style.visibility = 'hidden'
+        clone.style.left = '-100000px'
+        clone.style.top = '0'
+        clone.style.overflow = 'visible'
+        document.body.appendChild(clone)
+        const naturalHeight = clone.getBoundingClientRect().height
+        clone.remove()
+        const usableHeight = 1123 - marginPx * 2 - 83
+        const nextCount = Math.max(1, Math.ceil((naturalHeight - 1) / usableHeight))
+        setPageCount(current => current === nextCount ? current : nextCount)
+      })
+    }
+    measurePages()
+    editor.on('update', measurePages)
+    editor.on('transaction', measurePages)
+    window.addEventListener('resize', measurePages)
+    return () => {
+      cancelAnimationFrame(frame)
+      editor.off('update', measurePages)
+      editor.off('transaction', measurePages)
+      window.removeEventListener('resize', measurePages)
+    }
+  }, [editor, pageMargin])
+
+  useEffect(() => {
+    if (!editor) return
+    const timer = setTimeout(() => {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({
+          title: docTitleRef.current, content: editor.getJSON(), updatedAt: new Date().toISOString()
+        }))
+        setSaveState('모든 변경 사항 저장됨')
+      } catch { setSaveState('저장 실패') }
+    }, 400)
+    return () => clearTimeout(timer)
+  }, [docTitle, editor])
+
+  const handleTitleChange = (event) => {
+    const next = event.target.value
+    docTitleRef.current = next
+    setDocTitle(next)
+  }
+
+  const applyTemplate = (key) => {
+    const template = TEMPLATES[key]
+    if (!editor || !template) return
+    if (!window.confirm(`현재 내용을 '${template.label}' 양식으로 교체할까요?`)) return
+    setSelectedTemplate(key)
+    docTitleRef.current = template.title
+    setDocTitle(template.title)
+    editor.commands.setContent(template.content)
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ title: template.title, content: editor.getJSON(), updatedAt: new Date().toISOString() })) } catch {}
+    setSaveState('양식 적용 및 저장 완료')
+  }
+
+  const importJson = (event) => {
+    const file = event.target.files?.[0]
+    if (!file || !editor) return
+    const reader = new FileReader()
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result || '{}'))
+        if (!parsed.content) throw new Error('invalid backup')
+        const restoredTitle = parsed.title || '복원된 문서'
+        docTitleRef.current = restoredTitle
+        setDocTitle(restoredTitle)
+        if (parsed.pageMargin) setPageMargin(parsed.pageMargin)
+        editor.commands.setContent(parsed.content)
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ title: restoredTitle, content: parsed.content, updatedAt: new Date().toISOString() }))
+        setSaveState('JSON 백업 복원 완료')
+      } catch { alert('올바른 편집기 JSON 백업 파일이 아닙니다.') }
+    }
+    reader.readAsText(file, 'utf-8')
+    event.target.value = ''
+  }
+
+  const saveNow = useCallback(() => {
+    if (!editor) return
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+        title: docTitleRef.current, content: editor.getJSON(), updatedAt: new Date().toISOString()
+      }))
+      setSaveState('모든 변경 사항 저장됨')
+    } catch { setSaveState('저장 실패') }
+  }, [editor, docTitle])
+
+  const addImage = (event) => {
+    const file = event.target.files?.[0]
+    if (!file || !editor) return
+    if (!file.type.startsWith('image/')) {
+      alert('이미지 파일을 선택해 주세요.')
+      return
+    }
+    const reader = new FileReader()
+    reader.onload = () => editor.chain().focus().setImage({ src: reader.result, alt: file.name }).run()
+    reader.readAsDataURL(file)
+    event.target.value = ''
+  }
+
+  const exportJson = () => {
+    if (!editor) return
+    const blob = new Blob([JSON.stringify({ version: '3.1.0', title: docTitleRef.current, pageMargin, content: editor.getJSON(), exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' })
+    downloadBlob(blob, `${safeName(docTitle)}.json`)
+  }
+
+  const exportHtml = () => {
+    if (!editor) return
+    const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${escapeHtml(docTitle)}</title><style>body{font-family:Arial,'Malgun Gothic',sans-serif;line-height:1.7;margin:${pageMargin}}table{border-collapse:collapse;width:100%}td,th{border:1px solid #555;padding:6px}img{max-width:100%}</style></head><body>${editor.getHTML()}</body></html>`
+    downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `${safeName(docTitle)}.html`)
+  }
+
+  const exportDocx = async () => {
+    if (!editor || exporting) return
+    setExporting(true)
+    try {
+      const { default: HTMLtoDOCX } = await import('html-to-docx')
+      const marginTwips = Math.round((Number.parseFloat(pageMargin) || 20) * 56.6929)
+      const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>body{font-family:'Malgun Gothic',Arial,sans-serif;font-size:11pt;line-height:1.6}table{border-collapse:collapse;width:100%}td,th{border:1px solid #777;padding:5pt}img{max-width:100%}h1{font-size:22pt}h2{font-size:17pt}</style></head><body>${editor.getHTML()}</body></html>`
+      const result = await HTMLtoDOCX(html, null, {
+        table: { row: { cantSplit: true } },
+        pageNumber: true,
+        font: 'Malgun Gothic',
+        margins: { top: marginTwips, right: marginTwips, bottom: marginTwips, left: marginTwips }
+      })
+      const blob = result instanceof Blob ? result : new Blob([result], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
+      downloadBlob(blob, `${safeName(docTitle)}.docx`)
+      setSaveState('DOCX 파일 생성 완료')
+    } catch (error) {
+      console.error(error)
+      alert('DOCX 파일 생성에 실패했습니다. 패키지 설치 상태를 확인해 주세요.')
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const exportHwpx = async () => {
+    if (!editor || exporting) return
+    const confirmed = window.confirm('HWPX 내보내기는 현재 실험적 초기 구현입니다. 텍스트와 기본 문단 중심으로 변환되며, 글자 서식·표·그림의 완전한 호환은 보장되지 않습니다. 계속할까요?')
+    if (!confirmed) return
+    setExporting(true)
+    try {
+      const JSZip = (await import('jszip')).default
+      const zip = new JSZip()
+      const xmlEscape = (value) => String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]))
+      const paragraphs = editor.getText().split('\n').map((line, index) => `<hp:p id="${index + 1}" paraPrIDRef="0" styleIDRef="0"><hp:run charPrIDRef="0"><hp:t>${xmlEscape(line || ' ')}</hp:t></hp:run></hp:p>`).join('')
+      const section = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><hs:sec xmlns:hs="http://www.hancom.co.kr/hwpml/2011/section" xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core">${paragraphs}</hs:sec>`
+      const header = `<?xml version="1.0" encoding="UTF-8"?><hh:head xmlns:hh="http://www.hancom.co.kr/hwpml/2011/head"><hh:beginNum page="1" footnote="1" endnote="1" pic="1" tbl="1" equation="1"/><hh:refList><hh:fontfaces><hh:fontface lang="HANGUL"><hh:font name="맑은 고딕" type="TTF"/></hh:fontface></hh:fontfaces><hh:borderFills><hh:borderFill id="0"/></hh:borderFills><hh:charProperties><hh:charPr id="0" height="1100" textColor="#000000"/></hh:charProperties><hh:paraProperties><hh:paraPr id="0" align="LEFT"/></hh:paraProperties><hh:styles><hh:style id="0" type="PARA" name="바탕글" paraPrIDRef="0" charPrIDRef="0"/></hh:styles><hh:bullets/><hh:numberings/></hh:refList></hh:head>`
+      const contentHpf = `<?xml version="1.0" encoding="UTF-8"?><opf:package xmlns:opf="http://www.idpf.org/2007/opf" xmlns:dc="http://purl.org/dc/elements/1.1/" version="1.0"><opf:metadata><dc:title>${xmlEscape(docTitle)}</dc:title><dc:language>ko-KR</dc:language></opf:metadata><opf:manifest><opf:item id="header" href="header.xml" media-type="application/xml"/><opf:item id="section0" href="section0.xml" media-type="application/xml"/><opf:item id="settings" href="settings.xml" media-type="application/xml"/></opf:manifest><opf:spine><opf:itemref idref="section0"/></opf:spine></opf:package>`
+      const container = `<?xml version="1.0" encoding="UTF-8"?><ocf:container xmlns:ocf="urn:oasis:names:tc:opendocument:xmlns:container"><ocf:rootfiles><ocf:rootfile full-path="Contents/content.hpf" media-type="application/hwpml-package+xml"/></ocf:rootfiles></ocf:container>`
+      const version = `<?xml version="1.0" encoding="UTF-8"?><ha:HCFVersion xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app" targetApplication="WORDPROC" major="5" minor="1" micro="0" buildNumber="0" os="Web"/>`
+      const settings = `<?xml version="1.0" encoding="UTF-8"?><ha:HWPApplicationSetting xmlns:ha="http://www.hancom.co.kr/hwpml/2011/app"/>`
+      zip.file('mimetype', 'application/hwp+zip', { compression: 'STORE' })
+      zip.file('version.xml', version)
+      zip.file('META-INF/container.xml', container)
+      zip.file('Contents/content.hpf', contentHpf)
+      zip.file('Contents/header.xml', header)
+      zip.file('Contents/section0.xml', section)
+      zip.file('Contents/settings.xml', settings)
+      zip.file('Preview/PrvText.txt', `${docTitle}\n\n${editor.getText()}`)
+      const blob = await zip.generateAsync({ type: 'blob', mimeType: 'application/hwp+zip' })
+      downloadBlob(blob, `${safeName(docTitle)}.hwpx`)
+      setSaveState('HWPX 초안 파일 생성 완료')
+    } catch (error) {
+      console.error(error)
+      alert('HWPX 파일 생성에 실패했습니다. 패키지 설치 상태를 확인해 주세요.')
+    } finally {
+      setExporting(false)
+    }
+  }
+
+  const printPdf = () => {
+    saveNow()
+    window.print()
+  }
+
+  const insertTable = () => editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
+  const applyFontSize = (value) => {
+    setFontSize(value)
+    editor?.chain().focus().setMark('textStyle', { fontSize: value }).run()
+  }
+
+  if (!editor) return null
+
+  return (
+    <div className="app-shell">
+      <header className="titlebar">
+        <div className="brand"><div className="brand-mark">한</div><div><strong>한글 웹 문서 편집기</strong><small>간편한 온라인 문서 작성</small></div></div>
+        <div className="title-input-wrap"><input aria-label="문서 제목" value={docTitle} onChange={handleTitleChange} /></div>
+        <div className="title-actions">
+          <span className="save-status"><span className="save-dot" />{saveState}</span>
+          <button className="primary-btn" onClick={saveNow}><Save size={15}/> 저장</button>
+        </div>
+      </header>
+
+      <nav className="menubar">
+        <button>파일 <ChevronDown size={12}/></button>
+        <button>편집 <ChevronDown size={12}/></button>
+        <button>보기 <ChevronDown size={12}/></button>
+        <button>입력 <ChevronDown size={12}/></button>
+        <button>서식 <ChevronDown size={12}/></button>
+        <button>쪽 <ChevronDown size={12}/></button>
+        <button>도움말</button>
+      </nav>
+
+      <section className="ribbon">
+        <div className="ribbon-group font-group">
+          <div className="font-row">
+            <select aria-label="글꼴" value={fontFamily} onChange={e => { setFontFamily(e.target.value); editor.chain().focus().setFontFamily(e.target.value).run() }}>
+              <option value="Noto Serif KR">Noto Serif KR (명조)</option><option value="Noto Sans KR">Noto Sans KR (고딕)</option><option value="Malgun Gothic">맑은 고딕</option>
+              <option value="Batang">바탕</option><option value="Gulim">굴림</option><option value="Arial">Arial</option>
+            </select>
+            <select aria-label="글자 크기" value={fontSize} onChange={e => applyFontSize(e.target.value)}>
+              {['10px','11px','12px','13px','14px','16px','18px','20px','24px','28px','32px','36px'].map(s => <option key={s} value={s}>{parseInt(s)/1.333}pt</option>)}
+            </select>
+          </div>
+          <div className="tool-row">
+            <ToolButton title="굵게" active={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()}><Bold size={17}/></ToolButton>
+            <ToolButton title="기울임" active={editor.isActive('italic')} onClick={() => editor.chain().focus().toggleItalic().run()}><Italic size={17}/></ToolButton>
+            <ToolButton title="밑줄" active={editor.isActive('underline')} onClick={() => editor.chain().focus().toggleUnderline().run()}><UnderlineIcon size={17}/></ToolButton>
+            <ToolButton title="취소선" active={editor.isActive('strike')} onClick={() => editor.chain().focus().toggleStrike().run()}><Strikethrough size={17}/></ToolButton>
+            <label className="color-tool" title="글자색">A<input type="color" defaultValue="#222222" onChange={e => editor.chain().focus().setColor(e.target.value).run()}/></label>
+            <label className="color-tool marker-tool" title="형광펜"><Highlighter size={16}/><input type="color" defaultValue="#fff19a" onChange={e => editor.chain().focus().toggleHighlight({ color: e.target.value }).run()}/></label>
+          </div>
+          <small>글꼴 및 글자 모양</small>
+        </div>
+        <div className="ribbon-group">
+          <div className="tool-row">
+            <ToolButton title="왼쪽 정렬" active={editor.isActive({ textAlign: 'left' })} onClick={() => editor.chain().focus().setTextAlign('left').run()}><AlignLeft size={17}/></ToolButton>
+            <ToolButton title="가운데 정렬" active={editor.isActive({ textAlign: 'center' })} onClick={() => editor.chain().focus().setTextAlign('center').run()}><AlignCenter size={17}/></ToolButton>
+            <ToolButton title="오른쪽 정렬" active={editor.isActive({ textAlign: 'right' })} onClick={() => editor.chain().focus().setTextAlign('right').run()}><AlignRight size={17}/></ToolButton>
+            <ToolButton title="글머리 기호" active={editor.isActive('bulletList')} onClick={() => editor.chain().focus().toggleBulletList().run()}><List size={17}/></ToolButton>
+            <ToolButton title="번호 매기기" active={editor.isActive('orderedList')} onClick={() => editor.chain().focus().toggleOrderedList().run()}><ListOrdered size={17}/></ToolButton>
+          </div>
+          <small>문단 모양</small>
+        </div>
+        <div className="ribbon-group">
+          <div className="tool-row">
+            <ToolButton title="표 삽입 (3×3)" onClick={insertTable}><Table2 size={18}/></ToolButton>
+            <ToolButton title="그림 삽입" onClick={() => fileInput.current?.click()}><ImagePlus size={18}/></ToolButton>
+            <input ref={fileInput} type="file" accept="image/*" hidden onChange={addImage}/>
+          </div>
+          <small>입력</small>
+        </div>
+        <div className="ribbon-group">
+          <div className="tool-row">
+            <ToolButton title="실행 취소" onClick={() => editor.chain().focus().undo().run()}><Undo2 size={17}/></ToolButton>
+            <ToolButton title="다시 실행" onClick={() => editor.chain().focus().redo().run()}><Redo2 size={17}/></ToolButton>
+          </div>
+          <small>편집</small>
+        </div>
+        <div className="ribbon-group page-group">
+          <div className="tool-row">
+            <label className="compact-setting">여백
+              <select value={pageMargin} onChange={e => setPageMargin(e.target.value)}><option value="15mm">좁게</option><option value="20mm">보통</option><option value="25mm">넓게</option></select>
+            </label>
+            <button className="tool-btn" title="축소" onClick={() => setZoom(v => Math.max(60, v-10))}><Minus size={15}/></button>
+            <span className="zoom-value">{zoom}%</span>
+            <button className="tool-btn" title="확대" onClick={() => setZoom(v => Math.min(130, v+10))}><Plus size={15}/></button>
+          </div>
+          <small>쪽 설정 및 보기</small>
+        </div>
+      </section>
+
+      <main className="workspace">
+        <aside className="side-panel">
+          <div className="side-heading">서식 양식</div>
+          {Object.entries(TEMPLATES).map(([key, template]) => <button key={key} className={`side-action ${selectedTemplate === key ? 'is-selected' : ''}`} onClick={() => applyTemplate(key)}>{template.label}</button>)}
+          <div className="side-divider"/>
+          <div className="side-heading"><FileText size={16}/> 문서 정보</div>
+          <div className="info-card"><span>용지</span><strong>A4 · 세로</strong></div>
+          <div className="info-card"><span>저장 방식</span><strong>브라우저 자동 저장</strong></div>
+          <div className="side-divider"/>
+          <div className="side-heading">문서 저장 및 내보내기</div>
+          <button className="side-action" onClick={printPdf}><Printer size={16}/> PDF로 저장</button>
+          <button className="side-action" onClick={exportDocx} disabled={exporting}><FileDown size={16}/> {exporting ? '파일 생성 중…' : 'Word 문서로 저장 (.docx)'}</button>
+          <button className="side-action" onClick={exportHwpx} disabled={exporting}><Download size={16}/> 한글 문서로 저장 (.hwpx)</button>
+          <button className="side-action" onClick={exportHtml}><FileDown size={16}/> HTML로 내보내기</button>
+          <button className="side-action" onClick={exportJson}><FileDown size={16}/> 편집 원본 백업 (JSON)</button>
+          <button className="side-action" onClick={() => jsonInput.current?.click()}>JSON 백업 불러오기</button>
+          <input ref={jsonInput} type="file" accept=".json,application/json" hidden onChange={importJson}/>
+          <p className="side-note">DOCX 변환은 HTML 기반으로 일부 서식 차이가 생길 수 있습니다. HWPX는 텍스트 중심 실험 기능이며 한컴오피스 호환을 보장하지 않습니다.</p>
+          <div className="side-divider"/>
+          <div className="side-heading">표 편집</div>
+          <div className="table-actions">
+            <button onClick={() => editor.chain().focus().addRowAfter().run()}>행 추가</button>
+            <button onClick={() => editor.chain().focus().addColumnAfter().run()}>열 추가</button>
+            <button onClick={() => editor.chain().focus().deleteRow().run()}>행 삭제</button>
+            <button onClick={() => editor.chain().focus().deleteColumn().run()}>열 삭제</button>
+            <button onClick={() => editor.chain().focus().mergeCells().run()}>셀 병합</button>
+            <button onClick={() => editor.chain().focus().splitCell().run()}>셀 분할</button>
+          </div>
+        </aside>
+
+        <section className="page-stage">
+          <div className="stage-topline"><span>문서 편집 영역 · {pageCount}페이지</span><span>A4 · 210 × 297 mm</span></div>
+          <div className="page-zoom" style={{ transform: `scale(${zoom/100})` }}>
+            <article className="paper" style={{ '--page-margin': pageMargin, '--page-count': pageCount, '--paper-width': `${pageCount * 794 + (pageCount - 1) * 40}px`, '--column-gap': `calc(40px + ${pageMargin} + ${pageMargin})` }}>
+              <div className="paper-headers">{Array.from({ length: pageCount }, (_, i) => <span key={i}>{i === 0 ? (docTitle || '제목 없음') : (docTitle || '제목 없음')}</span>)}</div>
+              <EditorContent editor={editor}/>
+              <div className="paper-footers">{Array.from({ length: pageCount }, (_, i) => <span key={i}>{i + 1}</span>)}</div>
+            </article>
+          </div>
+          <div className="stage-help">문서 내용은 이 브라우저에 자동 저장됩니다. 페이지는 입력 내용에 따라 자동으로 나뉩니다. 중요한 문서는 JSON 백업도 함께 보관하세요.</div>
+        </section>
+      </main>
+      <footer className="statusbar">
+        <span>한글 웹 문서 편집기 v3.1</span>
+        <span>{editor.storage.characterCount?.characters?.() ?? editor.getText().length}자 · A4 · 한국어</span>
+      </footer>
+    </div>
+  )
+}
+
+function safeName(value) {
+  return (value || '문서').replace(/[\\/:*?"<>|]/g, '_').slice(0, 60)
+}
+function escapeHtml(value) {
+  return value.replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]))
+}
+function downloadBlob(blob, name) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url; a.download = name; a.click()
+  URL.revokeObjectURL(url)
+}
