@@ -164,9 +164,9 @@ const TEMPLATES = {
         <tr><td>대학교</td><td colspan="2">학년 / 재학·졸업</td><td><p><br></p></td><td><p><br></p></td><td><p><br></p></td></tr>
         <tr><td colspan="6"><p><br></p></td></tr>
         <tr><th colspan="6">근무 가능 시간 및 희망 근무 시간</th></tr>
-        <tr><th>날 짜</th><td colspan="6"><p><br></p></td></tr>
-        <tr><th>요 일</th><td colspan="6"><p><br></p></td></tr>
-        <tr><th>시 간</th><td colspan="6"><p><br></p></td></tr>
+        <tr><th>날 짜</th><td colspan="5"><p><br></p></td></tr>
+        <tr><th>요 일</th><td colspan="5"><p><br></p></td></tr>
+        <tr><th>시 간</th><td colspan="5"><p><br></p></td></tr>
         <tr><td colspan="6"><p><br></p></td></tr>
         <tr><th colspan="6">지원 동기 &amp; 자기소개</th></tr>
         <tr><td colspan="6"><p><br></p><p><br></p><p><br></p><p><br></p><p><br></p></td></tr>
@@ -262,7 +262,7 @@ export default function App() {
   const menuBarRef = useRef(null)
   const saveMenuRef = useRef(null)
   const [openMenu, setOpenMenu] = useState(null)
-  const [selectedTemplate, setSelectedTemplate] = useState('default')
+  const [selectedTemplate, setSelectedTemplate] = useState(saved?.selectedTemplate || 'default')
   const [saveState, setSaveState] = useState(saved ? '저장된 문서 복원됨' : '새 문서')
   const [fontSize, setFontSize] = useState('16px')
   const [fontSizeInput, setFontSizeInput] = useState(() => pxToPt('16px'))
@@ -353,6 +353,10 @@ export default function App() {
     if (!editor) return
     let frame = 0
     const measurePages = () => {
+      if (selectedTemplate !== 'default') {
+        setPageCount(1)
+        return
+      }
       cancelAnimationFrame(frame)
       frame = requestAnimationFrame(() => {
         const live = document.querySelector('.document-editor')
@@ -391,14 +395,14 @@ export default function App() {
       editor.off('transaction', measurePages)
       window.removeEventListener('resize', measurePages)
     }
-  }, [editor, pageMargins])
+  }, [editor, pageMargins, selectedTemplate])
 
   useEffect(() => {
     if (!editor) return
     const timer = setTimeout(() => {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          title: docTitleRef.current, pageMargins, lineSpacing, paragraphSpacing, content: editor.getJSON(), updatedAt: new Date().toISOString()
+          title: docTitleRef.current, selectedTemplate, pageMargins, lineSpacing, paragraphSpacing, content: editor.getJSON(), updatedAt: new Date().toISOString()
         }))
         setSaveState('모든 변경 사항 저장됨')
       } catch { setSaveState('저장 실패') }
@@ -420,7 +424,8 @@ export default function App() {
     docTitleRef.current = template.title
     setDocTitle(template.title)
     editor.commands.setContent(template.content)
-    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ title: template.title, content: editor.getJSON(), updatedAt: new Date().toISOString() })) } catch {}
+    setPageCount(1)
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ title: template.title, selectedTemplate: key, pageMargins, lineSpacing, paragraphSpacing, content: editor.getJSON(), updatedAt: new Date().toISOString() })) } catch {}
     setSaveState('양식 적용 및 저장 완료')
   }
 
@@ -428,6 +433,7 @@ export default function App() {
     if (!editor) return
     if (!window.confirm('새 빈 문서를 만들까요? 현재 내용은 자동 저장 덮어쓰기 전에 JSON 백업으로 남겨두는 것이 좋습니다.')) return
     setSelectedTemplate('default')
+    setPageCount(1)
     docTitleRef.current = '새 문서'
     setDocTitle('새 문서')
     editor.commands.setContent('<p></p>')
@@ -446,12 +452,14 @@ export default function App() {
         const restoredTitle = parsed.title || '복원된 문서'
         docTitleRef.current = restoredTitle
         setDocTitle(restoredTitle)
+        if (parsed.selectedTemplate && TEMPLATES[parsed.selectedTemplate]) setSelectedTemplate(parsed.selectedTemplate)
+        else setSelectedTemplate('default')
         if (parsed.pageMargins) setPageMargins(parsed.pageMargins)
         else if (parsed.pageMargin) setPageMargins(legacyMargins(parsed.pageMargin))
         if (parsed.lineSpacing) setLineSpacing(Number(parsed.lineSpacing))
         if (parsed.paragraphSpacing !== undefined) setParagraphSpacing(Number(parsed.paragraphSpacing))
         editor.commands.setContent(parsed.content)
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ title: restoredTitle, pageMargins: parsed.pageMargins || legacyMargins(parsed.pageMargin || '20mm'), lineSpacing: parsed.lineSpacing || 180, paragraphSpacing: parsed.paragraphSpacing ?? 10, content: parsed.content, updatedAt: new Date().toISOString() }))
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ title: restoredTitle, selectedTemplate: parsed.selectedTemplate || 'default', pageMargins: parsed.pageMargins || legacyMargins(parsed.pageMargin || '20mm'), lineSpacing: parsed.lineSpacing || 180, paragraphSpacing: parsed.paragraphSpacing ?? 10, content: parsed.content, updatedAt: new Date().toISOString() }))
         setSaveState('JSON 백업 복원 완료')
       } catch { alert('올바른 편집기 JSON 백업 파일이 아닙니다.') }
     }
@@ -490,7 +498,7 @@ export default function App() {
 
   const exportJson = () => {
     if (!editor) return
-    const blob = new Blob([JSON.stringify({ version: '3.5.0', title: docTitleRef.current, pageMargins, lineSpacing, paragraphSpacing, content: editor.getJSON(), exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' })
+    const blob = new Blob([JSON.stringify({ version: '3.6.0', title: docTitleRef.current, selectedTemplate, pageMargins, lineSpacing, paragraphSpacing, content: editor.getJSON(), exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' })
     downloadBlob(blob, `${safeName(docTitle)}.json`)
   }
 
@@ -826,7 +834,7 @@ export default function App() {
         <section className="page-stage">
           <div className="stage-topline"><span>문서 편집 영역 · {pageCount}페이지</span><span>A4 · 210 × 297 mm</span></div>
           <div className="page-zoom" style={{ transform: `scale(${zoom/100})` }}>
-            <article className="paper" style={{ '--page-margin-top': `${pageMargins.top}mm`, '--page-margin-right': `${pageMargins.right}mm`, '--page-margin-bottom': `${pageMargins.bottom}mm`, '--page-margin-left': `${pageMargins.left}mm`, '--page-count': pageCount, '--line-spacing': lineSpacing / 100, '--paragraph-spacing': `${paragraphSpacing}pt`, '--paper-width': `${pageCount * 794 + (pageCount - 1) * 40}px`, '--column-gap': `calc(40px + ${pageMargins.left}mm + ${pageMargins.right}mm)` }}>
+            <article className={`paper ${selectedTemplate !== "default" ? `template-page template-${selectedTemplate}` : ""}`} style={{ '--page-margin-top': `${pageMargins.top}mm`, '--page-margin-right': `${pageMargins.right}mm`, '--page-margin-bottom': `${pageMargins.bottom}mm`, '--page-margin-left': `${pageMargins.left}mm`, '--page-count': pageCount, '--line-spacing': lineSpacing / 100, '--paragraph-spacing': `${paragraphSpacing}pt`, '--paper-width': `${pageCount * 794 + (pageCount - 1) * 40}px`, '--column-gap': `calc(40px + ${pageMargins.left}mm + ${pageMargins.right}mm)` }}>
               <div className="paper-headers">{Array.from({ length: pageCount }, (_, i) => <span key={i}>{i === 0 ? (docTitle || '제목 없음') : (docTitle || '제목 없음')}</span>)}</div>
               <EditorContent editor={editor}/>
               <div className="paper-footers">{Array.from({ length: pageCount }, (_, i) => <span key={i}>{i + 1}</span>)}</div>
