@@ -15,16 +15,32 @@ import TableHeader from '@tiptap/extension-table-header'
 import {
   AlignCenter, AlignLeft, AlignRight, Bold, FileDown, FileText, Highlighter,
   ImagePlus, Italic, List, ListOrdered, Redo2, Save, Strikethrough,
-  Table2, Underline as UnderlineIcon, Undo2, Printer, ChevronDown, Minus, Plus, Download, Layers
+  Table2, Underline as UnderlineIcon, Undo2, Printer, ChevronDown, Minus, Plus, Download
 } from 'lucide-react'
 
 const STORAGE_KEY = 'hangul-web-editor-document-v1'
 const TEMPLATES = {
   default: { label: '기본 문서', title: '새 문서', content: `<h1>새 문서</h1><p>여기에 문서를 작성하세요.</p>` },
-  report: { label: '업무 보고서', title: '업무 보고서', content: `<h1 style=\"text-align:center\">업무 보고서</h1><table><tbody><tr><th>작성일</th><td>YYYY.MM.DD</td><th>작성자</th><td>이름</td></tr><tr><th>제목</th><td colspan=\"3\">보고서 제목</td></tr></tbody></table><h2>1. 추진 배경</h2><p>내용을 입력하세요.</p><h2>2. 주요 내용</h2><p>내용을 입력하세요.</p><h2>3. 향후 계획</h2><p>내용을 입력하세요.</p>` },
-  minutes: { label: '회의록', title: '회의록', content: `<h1 style=\"text-align:center\">회의록</h1><table><tbody><tr><th>회의명</th><td colspan=\"3\">회의 제목</td></tr><tr><th>일시</th><td>YYYY.MM.DD</td><th>장소</th><td>장소</td></tr><tr><th>참석자</th><td colspan=\"3\">참석자</td></tr></tbody></table><h2>1. 논의 안건</h2><p>내용을 입력하세요.</p><h2>2. 결정 사항</h2><p>내용을 입력하세요.</p>` }
+  report: { label: '업무 보고서', title: '업무 보고서', content: `<h1 style="text-align:center">업무 보고서</h1><table><tbody><tr><th>작성일</th><td>YYYY.MM.DD</td><th>작성자</th><td>이름</td></tr><tr><th>제목</th><td colspan="3">보고서 제목</td></tr></tbody></table><h2>1. 추진 배경</h2><p>내용을 입력하세요.</p><h2>2. 주요 내용</h2><p>내용을 입력하세요.</p><h2>3. 향후 계획</h2><p>내용을 입력하세요.</p>` },
+  minutes: { label: '회의록', title: '회의록', content: `<h1 style="text-align:center">회의록</h1><table><tbody><tr><th>회의명</th><td colspan="3">회의 제목</td></tr><tr><th>일시</th><td>YYYY.MM.DD</td><th>장소</th><td>장소</td></tr><tr><th>참석자</th><td colspan="3">참석자</td></tr></tbody></table><h2>1. 논의 안건</h2><p>내용을 입력하세요.</p><h2>2. 결정 사항</h2><p>내용을 입력하세요.</p>` }
 }
 const initialContent = `<h1>새 문서</h1><p>여기에 문서를 작성하세요.</p><p>상단 도구 모음에서 글자 서식, 문단 정렬, 표와 그림을 편집할 수 있습니다.</p>`
+
+const PT_OPTIONS = [8, 9, 10, 10.5, 11, 12, 14, 16, 18, 20, 24, 28]
+
+function pxToPt(pxValue) {
+  const num = parseFloat(pxValue)
+  if (!Number.isFinite(num) || num <= 0) return '12'
+  const pt = Math.round(((num * 72) / 96) * 10) / 10
+  return String(pt)
+}
+
+function ptToPx(ptValue) {
+  const pt = parseFloat(ptValue)
+  if (!Number.isFinite(pt) || pt <= 0) return null
+  const clamped = Math.min(200, Math.max(4, pt))
+  return `${Math.round(((clamped * 96) / 72) * 100) / 100}px`
+}
 
 function loadSaved() {
   try {
@@ -45,6 +61,7 @@ export default function App() {
   const [selectedTemplate, setSelectedTemplate] = useState('default')
   const [saveState, setSaveState] = useState(saved ? '저장된 문서 복원됨' : '새 문서')
   const [fontSize, setFontSize] = useState('16px')
+  const [fontSizeInput, setFontSizeInput] = useState(() => pxToPt('16px'))
   const [fontFamily, setFontFamily] = useState('Noto Serif KR')
   const [pageMargin, setPageMargin] = useState('20mm')
   const [zoom, setZoom] = useState(100)
@@ -52,6 +69,10 @@ export default function App() {
   const [exporting, setExporting] = useState(false)
   const fileInput = useRef(null)
   const saveTimer = useRef(null)
+
+  useEffect(() => {
+    setFontSizeInput(pxToPt(fontSize))
+  }, [fontSize])
 
   const editor = useEditor({
     extensions: [
@@ -99,8 +120,6 @@ export default function App() {
 
   useEffect(() => { docTitleRef.current = docTitle }, [docTitle])
 
-  // Measure the unpaginated content, then flow it into fixed-height A4 columns.
-  // This keeps one ProseMirror document (and one undo history) while showing page boundaries.
   useEffect(() => {
     if (!editor) return
     let frame = 0
@@ -222,7 +241,7 @@ export default function App() {
 
   const exportJson = () => {
     if (!editor) return
-    const blob = new Blob([JSON.stringify({ version: '3.1.0', title: docTitleRef.current, pageMargin, content: editor.getJSON(), exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' })
+    const blob = new Blob([JSON.stringify({ version: '3.2.0', title: docTitleRef.current, pageMargin, content: editor.getJSON(), exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' })
     downloadBlob(blob, `${safeName(docTitle)}.json`)
   }
 
@@ -297,9 +316,31 @@ export default function App() {
   }
 
   const insertTable = () => editor?.chain().focus().insertTable({ rows: 3, cols: 3, withHeaderRow: true }).run()
-  const applyFontSize = (value) => {
-    setFontSize(value)
-    editor?.chain().focus().setMark('textStyle', { fontSize: value }).run()
+
+  const commitFontSize = (rawPt) => {
+    const nextPx = ptToPx(rawPt)
+    if (!nextPx) {
+      setFontSizeInput(pxToPt(fontSize))
+      return
+    }
+    const clampedPt = Math.min(200, Math.max(4, parseFloat(rawPt)))
+    setFontSize(nextPx)
+    setFontSizeInput(String(clampedPt))
+    editor?.chain().focus().setMark('textStyle', { fontSize: nextPx }).run()
+  }
+
+  const handleFontSizeChange = (value) => {
+    setFontSizeInput(value)
+    const trimmed = value.trim()
+    if (!trimmed) return
+    const num = Number(trimmed)
+    if (PT_OPTIONS.includes(num)) {
+      const nextPx = ptToPx(num)
+      if (nextPx) {
+        setFontSize(nextPx)
+        editor?.chain().focus().setMark('textStyle', { fontSize: nextPx }).run()
+      }
+    }
   }
 
   if (!editor) return null
@@ -332,9 +373,27 @@ export default function App() {
               <option value="Noto Serif KR">Noto Serif KR (명조)</option><option value="Noto Sans KR">Noto Sans KR (고딕)</option><option value="Malgun Gothic">맑은 고딕</option>
               <option value="Batang">바탕</option><option value="Gulim">굴림</option><option value="Arial">Arial</option>
             </select>
-            <select aria-label="글자 크기" value={fontSize} onChange={e => applyFontSize(e.target.value)}>
-              {['10px','11px','12px','13px','14px','16px','18px','20px','24px','28px','32px','36px'].map(s => <option key={s} value={s}>{parseInt(s)/1.333}pt</option>)}
-            </select>
+            <div className="font-size-box">
+              <input
+                type="text"
+                inputMode="decimal"
+                list="pt-size-options"
+                aria-label="글자 크기 (pt)"
+                value={fontSizeInput}
+                onChange={e => handleFontSizeChange(e.target.value)}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    commitFontSize(fontSizeInput)
+                  }
+                }}
+                onBlur={() => commitFontSize(fontSizeInput)}
+              />
+              <span className="unit-label">pt</span>
+              <datalist id="pt-size-options">
+                {PT_OPTIONS.map(pt => <option key={pt} value={pt} label={`${pt}pt`} />)}
+              </datalist>
+            </div>
           </div>
           <div className="tool-row">
             <ToolButton title="굵게" active={editor.isActive('bold')} onClick={() => editor.chain().focus().toggleBold().run()}><Bold size={17}/></ToolButton>
@@ -427,7 +486,7 @@ export default function App() {
         </section>
       </main>
       <footer className="statusbar">
-        <span>한글 웹 문서 편집기 v3.1</span>
+        <span>한글 웹 문서 편집기 v3.2</span>
         <span>{editor.storage.characterCount?.characters?.() ?? editor.getText().length}자 · A4 · 한국어</span>
       </footer>
     </div>
