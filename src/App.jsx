@@ -42,6 +42,11 @@ function ptToPx(ptValue) {
   return `${Math.round(((clamped * 96) / 72) * 100) / 100}px`
 }
 
+function legacyMargins(value) {
+  const n = Number.parseFloat(value) || 20
+  return { top: n, right: n, bottom: n, left: n }
+}
+
 function loadSaved() {
   try {
     const raw = localStorage.getItem(STORAGE_KEY)
@@ -65,7 +70,9 @@ export default function App() {
   const [fontSize, setFontSize] = useState('16px')
   const [fontSizeInput, setFontSizeInput] = useState(() => pxToPt('16px'))
   const [fontFamily, setFontFamily] = useState('Noto Serif KR')
-  const [pageMargin, setPageMargin] = useState('20mm')
+  const [pageMargins, setPageMargins] = useState(() => saved?.pageMargins || legacyMargins(saved?.pageMargin || '20mm'))
+  const [lineSpacing, setLineSpacing] = useState(() => Number(saved?.lineSpacing) || 180)
+  const [paragraphSpacing, setParagraphSpacing] = useState(() => Number(saved?.paragraphSpacing) || 10)
   const [zoom, setZoom] = useState(100)
   const [pageCount, setPageCount] = useState(1)
   const [exporting, setExporting] = useState(false)
@@ -150,8 +157,8 @@ export default function App() {
         if (!live) return
         const clone = live.cloneNode(true)
         clone.classList.add('pagination-measure')
-        const marginPx = Number.parseFloat(pageMargin) * 96 / 25.4
-        clone.style.width = `${794 - marginPx * 2}px`
+        const mmToPx = value => Number(value) * 96 / 25.4
+        clone.style.width = `${794 - mmToPx(pageMargins.left) - mmToPx(pageMargins.right)}px`
         clone.style.height = 'auto'
         clone.style.minHeight = '0'
         clone.style.maxHeight = 'none'
@@ -167,7 +174,7 @@ export default function App() {
         document.body.appendChild(clone)
         const naturalHeight = clone.getBoundingClientRect().height
         clone.remove()
-        const usableHeight = 1123 - marginPx * 2 - 83
+        const usableHeight = 1123 - mmToPx(pageMargins.top) - mmToPx(pageMargins.bottom) - 83
         const nextCount = Math.max(1, Math.ceil((naturalHeight - 1) / usableHeight))
         setPageCount(current => current === nextCount ? current : nextCount)
       })
@@ -182,20 +189,20 @@ export default function App() {
       editor.off('transaction', measurePages)
       window.removeEventListener('resize', measurePages)
     }
-  }, [editor, pageMargin])
+  }, [editor, pageMargins])
 
   useEffect(() => {
     if (!editor) return
     const timer = setTimeout(() => {
       try {
         localStorage.setItem(STORAGE_KEY, JSON.stringify({
-          title: docTitleRef.current, content: editor.getJSON(), updatedAt: new Date().toISOString()
+          title: docTitleRef.current, pageMargins, lineSpacing, paragraphSpacing, content: editor.getJSON(), updatedAt: new Date().toISOString()
         }))
         setSaveState('모든 변경 사항 저장됨')
       } catch { setSaveState('저장 실패') }
     }, 400)
     return () => clearTimeout(timer)
-  }, [docTitle, editor])
+  }, [docTitle, editor, pageMargins, lineSpacing, paragraphSpacing])
 
   const handleTitleChange = (event) => {
     const next = event.target.value
@@ -237,9 +244,12 @@ export default function App() {
         const restoredTitle = parsed.title || '복원된 문서'
         docTitleRef.current = restoredTitle
         setDocTitle(restoredTitle)
-        if (parsed.pageMargin) setPageMargin(parsed.pageMargin)
+        if (parsed.pageMargins) setPageMargins(parsed.pageMargins)
+        else if (parsed.pageMargin) setPageMargins(legacyMargins(parsed.pageMargin))
+        if (parsed.lineSpacing) setLineSpacing(Number(parsed.lineSpacing))
+        if (parsed.paragraphSpacing !== undefined) setParagraphSpacing(Number(parsed.paragraphSpacing))
         editor.commands.setContent(parsed.content)
-        localStorage.setItem(STORAGE_KEY, JSON.stringify({ title: restoredTitle, content: parsed.content, updatedAt: new Date().toISOString() }))
+        localStorage.setItem(STORAGE_KEY, JSON.stringify({ title: restoredTitle, pageMargins: parsed.pageMargins || legacyMargins(parsed.pageMargin || '20mm'), lineSpacing: parsed.lineSpacing || 180, paragraphSpacing: parsed.paragraphSpacing ?? 10, content: parsed.content, updatedAt: new Date().toISOString() }))
         setSaveState('JSON 백업 복원 완료')
       } catch { alert('올바른 편집기 JSON 백업 파일이 아닙니다.') }
     }
@@ -272,13 +282,13 @@ export default function App() {
 
   const exportJson = () => {
     if (!editor) return
-    const blob = new Blob([JSON.stringify({ version: '3.4.0', title: docTitleRef.current, pageMargin, content: editor.getJSON(), exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' })
+    const blob = new Blob([JSON.stringify({ version: '3.5.0', title: docTitleRef.current, pageMargins, lineSpacing, paragraphSpacing, content: editor.getJSON(), exportedAt: new Date().toISOString() }, null, 2)], { type: 'application/json' })
     downloadBlob(blob, `${safeName(docTitle)}.json`)
   }
 
   const exportHtml = () => {
     if (!editor) return
-    const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${escapeHtml(docTitle)}</title><style>body{font-family:Arial,'Malgun Gothic',sans-serif;line-height:1.7;margin:${pageMargin}}table{border-collapse:collapse;width:100%}td,th{border:1px solid #555;padding:6px}img{max-width:100%}</style></head><body>${editor.getHTML()}</body></html>`
+    const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><title>${escapeHtml(docTitle)}</title><style>body{font-family:Arial,'Malgun Gothic',sans-serif;line-height:${lineSpacing / 100};margin:${pageMargins.top}mm ${pageMargins.right}mm ${pageMargins.bottom}mm ${pageMargins.left}mm}table{border-collapse:collapse;width:100%}td,th{border:1px solid #555;padding:6px}img{max-width:100%}</style></head><body>${editor.getHTML()}</body></html>`
     downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `${safeName(docTitle)}.html`)
   }
 
@@ -287,13 +297,13 @@ export default function App() {
     setExporting(true)
     try {
       const { default: HTMLtoDOCX } = await import('html-to-docx')
-      const marginTwips = Math.round((Number.parseFloat(pageMargin) || 20) * 56.6929)
-      const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>body{font-family:'Malgun Gothic',Arial,sans-serif;font-size:11pt;line-height:1.6}table{border-collapse:collapse;width:100%}td,th{border:1px solid #777;padding:5pt}img{max-width:100%}h1{font-size:22pt}h2{font-size:17pt}</style></head><body>${editor.getHTML()}</body></html>`
+      const marginTwips = value => Math.round(Number(value) * 56.6929)
+      const html = `<!doctype html><html lang="ko"><head><meta charset="utf-8"><style>body{font-family:'Malgun Gothic',Arial,sans-serif;font-size:11pt;line-height:${lineSpacing / 100};p{margin-bottom:${paragraphSpacing}pt}}table{border-collapse:collapse;width:100%}td,th{border:1px solid #777;padding:5pt}img{max-width:100%}h1{font-size:22pt}h2{font-size:17pt}</style></head><body>${editor.getHTML()}</body></html>`
       const result = await HTMLtoDOCX(html, null, {
         table: { row: { cantSplit: true } },
         pageNumber: true,
         font: 'Malgun Gothic',
-        margins: { top: marginTwips, right: marginTwips, bottom: marginTwips, left: marginTwips }
+        margins: { top: marginTwips(pageMargins.top), right: marginTwips(pageMargins.right), bottom: marginTwips(pageMargins.bottom), left: marginTwips(pageMargins.left) }
       })
       const blob = result instanceof Blob ? result : new Blob([result], { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
       downloadBlob(blob, `${safeName(docTitle)}.docx`)
@@ -404,9 +414,9 @@ export default function App() {
       { label: '밑줄', action: () => editor?.chain().focus().toggleUnderline().run() }
     ],
     page: [
-      { label: '여백 좁게 (15mm)', action: () => setPageMargin('15mm') },
-      { label: '여백 보통 (20mm)', action: () => setPageMargin('20mm') },
-      { label: '여백 넓게 (25mm)', action: () => setPageMargin('25mm') }
+      { label: '여백 좁게 (15mm)', action: () => setPageMargins({ top: 15, right: 15, bottom: 15, left: 15 }) },
+      { label: '여백 보통 (20mm)', action: () => setPageMargins({ top: 20, right: 20, bottom: 20, left: 20 }) },
+      { label: '여백 넓게 (25mm)', action: () => setPageMargins({ top: 25, right: 25, bottom: 25, left: 25 }) }
     ],
     templates: [
       { label: '기본 문서', action: () => applyTemplate('default') },
@@ -418,7 +428,7 @@ export default function App() {
         label: `문서 정보 보기 (${pageCount}쪽 · ${editor ? editor.getText().length : 0}자)`,
         action: () =>
           alert(
-            `용지: A4 · 세로\n페이지 수: ${pageCount}쪽\n글자 수: ${editor ? editor.getText().length : 0}자\n여백: ${pageMargin}\n저장 방식: 브라우저 자동 저장`
+            `용지: A4 · 세로\n페이지 수: ${pageCount}쪽\n글자 수: ${editor ? editor.getText().length : 0}자\n여백: 위 ${pageMargins.top} / 아래 ${pageMargins.bottom} / 왼쪽 ${pageMargins.left} / 오른쪽 ${pageMargins.right}mm\n줄 간격: ${lineSpacing}%\n저장 방식: 브라우저 자동 저장`
           )
       }
     ],
@@ -543,7 +553,6 @@ export default function App() {
             <label className="color-tool" title="글자색">A<input type="color" defaultValue="#222222" onChange={e => editor.chain().focus().setColor(e.target.value).run()}/></label>
             <label className="color-tool marker-tool" title="형광펜"><Highlighter size={16}/><input type="color" defaultValue="#fff19a" onChange={e => editor.chain().focus().toggleHighlight({ color: e.target.value }).run()}/></label>
           </div>
-          <small>글꼴 및 글자 모양</small>
         </div>
         <div className="ribbon-group">
           <div className="tool-row">
@@ -553,7 +562,6 @@ export default function App() {
             <ToolButton title="글머리 기호" active={editor.isActive('bulletList')} onClick={() => editor.chain().focus().toggleBulletList().run()}><List size={17}/></ToolButton>
             <ToolButton title="번호 매기기" active={editor.isActive('orderedList')} onClick={() => editor.chain().focus().toggleOrderedList().run()}><ListOrdered size={17}/></ToolButton>
           </div>
-          <small>문단 모양</small>
         </div>
         <div className="ribbon-group">
           <div className="tool-row">
@@ -561,25 +569,32 @@ export default function App() {
             <ToolButton title="그림 삽입" onClick={() => fileInput.current?.click()}><ImagePlus size={18}/></ToolButton>
             <input ref={fileInput} type="file" accept="image/*" hidden onChange={addImage}/>
           </div>
-          <small>입력</small>
         </div>
         <div className="ribbon-group">
           <div className="tool-row">
             <ToolButton title="실행 취소" onClick={() => editor.chain().focus().undo().run()}><Undo2 size={17}/></ToolButton>
             <ToolButton title="다시 실행" onClick={() => editor.chain().focus().redo().run()}><Redo2 size={17}/></ToolButton>
           </div>
-          <small>편집</small>
         </div>
-        <div className="ribbon-group page-group">
-          <div className="tool-row">
-            <label className="compact-setting">여백
-              <select value={pageMargin} onChange={e => setPageMargin(e.target.value)}><option value="15mm">좁게</option><option value="20mm">보통</option><option value="25mm">넓게</option></select>
+        <div className="ribbon-group page-group page-settings-group">
+          <div className="page-settings-grid">
+            {['top', 'bottom', 'left', 'right'].map(side => (
+              <label className="page-number-setting" key={side}>{({ top: '위쪽', bottom: '아래쪽', left: '왼쪽', right: '오른쪽' })[side]}
+                <span><input type="number" min="0" max="60" step="1" value={pageMargins[side]} aria-label={`${side} 쪽 여백 (mm)`} onChange={e => setPageMargins(prev => ({ ...prev, [side]: e.target.value === '' ? '' : Math.min(60, Math.max(0, Number(e.target.value))) }))} onBlur={() => setPageMargins(prev => ({ ...prev, [side]: prev[side] === '' ? 20 : prev[side] }))}/><i>mm</i></span>
+              </label>
+            ))}
+            <label className="page-number-setting">줄 간격
+              <span><input type="number" min="100" max="300" step="5" value={lineSpacing} aria-label="줄 간격 (%)" onChange={e => setLineSpacing(Math.min(300, Math.max(100, Number(e.target.value) || 100)))}/><i>%</i></span>
             </label>
+            <label className="page-number-setting">문단 뒤
+              <span><input type="number" min="0" max="100" step="1" value={paragraphSpacing} aria-label="문단 뒤 간격 (pt)" onChange={e => setParagraphSpacing(Math.min(100, Math.max(0, Number(e.target.value) || 0)))}/><i>pt</i></span>
+            </label>
+          </div>
+          <div className="zoom-controls">
             <button type="button" className="tool-btn" title="축소" onClick={() => setZoom(v => Math.max(60, v-10))}><Minus size={15}/></button>
             <span className="zoom-value">{zoom}%</span>
             <button type="button" className="tool-btn" title="확대" onClick={() => setZoom(v => Math.min(130, v+10))}><Plus size={15}/></button>
           </div>
-          <small>쪽 설정 및 보기</small>
         </div>
       </section>
 
@@ -587,7 +602,7 @@ export default function App() {
         <section className="page-stage">
           <div className="stage-topline"><span>문서 편집 영역 · {pageCount}페이지</span><span>A4 · 210 × 297 mm</span></div>
           <div className="page-zoom" style={{ transform: `scale(${zoom/100})` }}>
-            <article className="paper" style={{ '--page-margin': pageMargin, '--page-count': pageCount, '--paper-width': `${pageCount * 794 + (pageCount - 1) * 40}px`, '--column-gap': `calc(40px + ${pageMargin} + ${pageMargin})` }}>
+            <article className="paper" style={{ '--page-margin-top': `${pageMargins.top}mm`, '--page-margin-right': `${pageMargins.right}mm`, '--page-margin-bottom': `${pageMargins.bottom}mm`, '--page-margin-left': `${pageMargins.left}mm`, '--page-count': pageCount, '--line-spacing': lineSpacing / 100, '--paragraph-spacing': `${paragraphSpacing}pt`, '--paper-width': `${pageCount * 794 + (pageCount - 1) * 40}px`, '--column-gap': `calc(40px + ${pageMargins.left}mm + ${pageMargins.right}mm)` }}>
               <div className="paper-headers">{Array.from({ length: pageCount }, (_, i) => <span key={i}>{i === 0 ? (docTitle || '제목 없음') : (docTitle || '제목 없음')}</span>)}</div>
               <EditorContent editor={editor}/>
               <div className="paper-footers">{Array.from({ length: pageCount }, (_, i) => <span key={i}>{i + 1}</span>)}</div>
