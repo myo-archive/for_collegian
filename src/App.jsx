@@ -405,9 +405,6 @@ export default function App() {
       { label: '다시 실행', action: () => editor?.chain().focus().redo().run() }
     ],
     view: [
-      { label: '확대/축소 80%', action: () => setZoom(80) },
-      { label: '확대/축소 100%', action: () => setZoom(100) },
-      { label: '확대/축소 120%', action: () => setZoom(120) }
     ],
     insert: [
       { label: '표 삽입 (3×3)', action: insertTable },
@@ -419,9 +416,6 @@ export default function App() {
       { label: '밑줄', action: () => editor?.chain().focus().toggleUnderline().run() }
     ],
     page: [
-      { label: '여백 좁게 (15mm)', action: () => setPageMargins({ top: 15, right: 15, bottom: 15, left: 15 }) },
-      { label: '여백 보통 (20mm)', action: () => setPageMargins({ top: 20, right: 20, bottom: 20, left: 20 }) },
-      { label: '여백 넓게 (25mm)', action: () => setPageMargins({ top: 25, right: 25, bottom: 25, left: 25 }) }
     ],
     templates: [
       { label: '기본 문서', action: () => applyTemplate('default') },
@@ -481,7 +475,6 @@ export default function App() {
         {[
           ['file', '파일'],
           ['edit', '편집'],
-          ['view', '보기'],
           ['insert', '입력'],
           ['page', '쪽'],
           ['templates', '서식 양식'],
@@ -500,7 +493,27 @@ export default function App() {
               <span>{label}</span>
               {key !== 'help' && <ChevronDown size={12} />}
             </button>
-            {openMenu === key && (
+            {openMenu === key && (key === 'page' ? (
+              <div className="menu-dropdown page-menu-dropdown" role="group" aria-label="쪽 여백 설정">
+                <div className="page-menu-title">쪽 여백</div>
+                <div className="page-menu-fields">
+                  {['top', 'bottom', 'left', 'right'].map(side => (
+                    <label className="page-menu-field" key={side}>
+                      <span>{{ top: '위쪽', bottom: '아래쪽', left: '왼쪽', right: '오른쪽' }[side]}</span>
+                      <span className="page-menu-input-wrap">
+                        <input type="number" min="0" max="60" step="1" value={pageMargins[side]} aria-label={`${side} 쪽 여백 (mm)`} onChange={e => setPageMargins(prev => ({ ...prev, [side]: e.target.value === '' ? '' : Math.min(60, Math.max(0, Number(e.target.value))) }))} onBlur={() => setPageMargins(prev => ({ ...prev, [side]: prev[side] === '' ? 20 : prev[side] }))}/>
+                        <i>mm</i>
+                      </span>
+                    </label>
+                  ))}
+                </div>
+                <div className="page-menu-presets">
+                  <button type="button" onClick={() => setPageMargins({ top: 15, right: 15, bottom: 15, left: 15 })}>좁게</button>
+                  <button type="button" onClick={() => setPageMargins({ top: 20, right: 20, bottom: 20, left: 20 })}>보통</button>
+                  <button type="button" onClick={() => setPageMargins({ top: 25, right: 25, bottom: 25, left: 25 })}>넓게</button>
+                </div>
+              </div>
+            ) : (
               <div className="menu-dropdown" role="menu">
                 {MENU_ITEMS[key].map((item) => (
                   <button
@@ -514,7 +527,7 @@ export default function App() {
                   </button>
                 ))}
               </div>
-            )}
+            ))}
           </div>
         ))}
         <input ref={jsonInput} type="file" accept=".json,application/json" hidden onChange={importJson} />
@@ -580,13 +593,8 @@ export default function App() {
             <ToolButton title="다시 실행" onClick={() => editor.chain().focus().redo().run()}><Redo2 size={17}/></ToolButton>
           </div>
         </div>
-        <div className="ribbon-group page-group page-settings-group">
+        <div className="ribbon-group page-group">
           <div className="page-settings-grid">
-            {['top', 'bottom', 'left', 'right'].map(side => (
-              <label className="page-number-setting" key={side}>{({ top: '위쪽', bottom: '아래쪽', left: '왼쪽', right: '오른쪽' })[side]}
-                <span><input type="number" min="0" max="60" step="1" value={pageMargins[side]} aria-label={`${side} 쪽 여백 (mm)`} onChange={e => setPageMargins(prev => ({ ...prev, [side]: e.target.value === '' ? '' : Math.min(60, Math.max(0, Number(e.target.value))) }))} onBlur={() => setPageMargins(prev => ({ ...prev, [side]: prev[side] === '' ? 20 : prev[side] }))}/><i>mm</i></span>
-              </label>
-            ))}
             <label className="page-number-setting">줄 간격
               <span><input type="text" inputMode="numeric" value={lineSpacingInput} aria-label="줄 간격 (%)" onChange={e => setLineSpacingInput(e.target.value)} onBlur={() => { const parsed = Number(lineSpacingInput); setLineSpacing(Number.isFinite(parsed) && lineSpacingInput.trim() !== '' ? Math.min(300, Math.max(50, parsed)) : lineSpacing) }} onKeyDown={e => { if (e.key === 'Enter') e.currentTarget.blur() }}/><i>%</i></span>
             </label>
