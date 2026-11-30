@@ -67,3 +67,22 @@
 .stage-help{width:min(100%,794px);font-size:10px;color:#8a95a3;margin-top:18px}.statusbar{height:27px;background:#f8fafc;border-top:1px solid #d6dde7;padding:0 16px;display:flex;align-items:center;justify-content:space-between;font-size:10px;color:#8591a0}
 @media(max-width:1050px){.ribbon{padding-left:10px}.ribbon-group{padding:0 10px}}
 @media print{body{min-width:0;background:#fff}.titlebar,.menubar,.ribbon,.stage-topline,.stage-help,.statusbar{display:none!important}.app-shell,.workspace,.page-stage{display:block!important;min-height:0!important;padding:0!important;margin:0!important;background:#fff!important;overflow:visible!important}.page-zoom{transform:none!important}.paper{width:100%!important;height:auto!important;box-shadow:none;background:#fff!important;padding:var(--page-margin-top,20mm) var(--page-margin-right,20mm) var(--page-margin-bottom,20mm) var(--page-margin-left,20mm)!important;margin:0!important}.paper-headers,.paper-footers{display:none}.document-editor{height:auto!important;min-height:0!important;column-count:1!important;column-gap:0!important;width:100%!important;font-size:11pt;line-height:var(--line-spacing,1.8);overflow:visible!important}@page{size:A4;margin:0}}
+
+
+/* Table insertion and contextual editing controls */
+.table-insert-wrap{position:relative;display:inline-flex;align-items:center}
+.table-size-popover{position:absolute;top:36px;left:0;z-index:1000;width:190px;padding:12px;background:#fff;border:1px solid #cbd5e1;border-radius:7px;box-shadow:0 10px 28px rgba(25,40,60,.18);display:flex;flex-direction:column;gap:9px}
+.table-size-popover strong{font-size:12px;color:#26364a;padding-bottom:7px;border-bottom:1px solid #e5eaf0}
+.table-size-popover>label{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:11px;color:#596779}
+.table-size-popover>label input[type=number]{width:76px;height:27px;border:1px solid #cbd5e1;border-radius:4px;padding:3px 6px;text-align:right;color:#26364a;background:#fff}
+.table-size-popover .table-header-option{justify-content:flex-start;gap:7px;font-size:10px}
+.table-size-popover .table-header-option input{accent-color:#64748b}
+.table-insert-confirm{height:30px;border:0;border-radius:4px;background:#536b83;color:#fff;font-size:11px;font-weight:600;cursor:pointer}
+.table-insert-confirm:hover{background:#40586f}
+.table-context-tools{display:flex;align-items:center;gap:2px;padding-left:8px;margin-left:5px;border-left:1px solid #dce2e9}
+.table-context-tools .tool-btn{padding:0 6px;gap:3px;font-size:10px;white-space:nowrap}
+.document-editor .tableWrapper{overflow-x:auto;max-width:100%}
+.document-editor td,.document-editor th{cursor:text;user-select:text}
+.document-editor .selectedCell:after{background:rgba(94,129,163,.20);outline:1px solid rgba(79,111,145,.55);content:"";inset:0;pointer-events:none;position:absolute}
+.document-editor .column-resize-handle{position:absolute;top:0;right:-2px;bottom:-2px;width:4px;background:#7893ad;pointer-events:none}
+.document-editor.resize-cursor{cursor:col-resize}
